@@ -277,6 +277,12 @@
               <span class="grow">Vardiya Defteri</span>
               <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
+            <button type="button" onclick="switchTab('safety')" class="row has-ico">
+              <span class="ico" style="background:#ff9500"><i class="fa-solid fa-shield-halved"></i></span>
+              <span class="grow">Safety Audit &amp; SİO'lar</span>
+              <span id="badge-menu-safety" class="count orange">0</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
             <button type="button" onclick="switchTab('analiz')" class="row has-ico">
               <span class="ico" style="background:#007aff"><i class="fa-solid fa-chart-column"></i></span>
               <span class="grow">Raporlar &amp; Duruş Analizleri</span>
@@ -525,19 +531,7 @@
         <section id="tab-analiz" class="tab-pane hidden">
           <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
           <h1 class="large-title">Raporlar</h1>
-          <p class="subtitle"><b>Genel Bakım, Duruş &amp; Yedek Parça Raporları.</b> Hat duruşları, kritik parça, depo ve Safety Audit dökümü.</p>
-
-          <!-- Safety Audit Raporu -->
-          <h2 class="section-title">
-            <span><i class="fa-solid fa-shield-halved"></i> Safety Audit Kayıtları <span id="safety-audit-count" class="count orange">0</span></span>
-          </h2>
-          <div class="card pad">
-            <div class="card-head">
-              <p class="muted-sm">Audit formları listesi — Excel olarak indirilebilir</p>
-              <button type="button" onclick="exportSafetyAuditsExcel()" class="pill-btn orange"><i class="fa-solid fa-file-excel"></i><span>Safety Audit Excel</span></button>
-            </div>
-            <div id="safety-audit-list" class="scroll-box"></div>
-          </div>
+          <p class="subtitle"><b>Genel Bakım, Duruş &amp; Yedek Parça Raporları.</b> Hat duruşları, kritik parça ve depo dökümü. Safety Audit için ayrı sayfaya bakın.</p>
 
           <!-- Hat Duruş Grafiği + Tarih Aralığı -->
           <h2 class="section-title">Arıza &amp; Duruş Analizi</h2>
@@ -672,6 +666,87 @@
           </div>
           <h2 class="section-title"><span><i class="fa-solid fa-list"></i> Bildirim Listesi <span id="badge-operator-list-count" class="count gray">0</span></span></h2>
           <div id="operator-bildirimleri-list" class="record-list"></div>
+        </section>
+
+        <!-- SAFETY AUDIT & SİO -->
+        <section id="tab-safety" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <div class="title-row">
+            <h1 class="large-title">Safety Audit &amp; SİO</h1>
+            <button type="button" onclick="openAuthForm('safety')" class="btn small orange"><i class="fa-solid fa-plus"></i> <span>Yeni Audit</span></button>
+          </div>
+          <p class="subtitle">İş güvenliği denetimleri (Safety Audit) ve operatörlerin İSG bildirimleri (SİO).</p>
+
+          <div class="segment big" id="sf-tabs">
+            <button type="button" data-sf="ozet" onclick="setSafetyView('ozet')" class="on">Özet</button>
+            <button type="button" data-sf="audit" onclick="setSafetyView('audit')">Audit <span id="sf-tab-audit" class="count orange">0</span></button>
+            <button type="button" data-sf="sio" onclick="setSafetyView('sio')">SİO <span id="sf-tab-sio" class="count orange">0</span></button>
+          </div>
+          <div class="chips" id="sf-range">
+            <button type="button" data-r="bu-ay" onclick="setSafetyRange('bu-ay')" class="chip">Bu Ay</button>
+            <button type="button" data-r="son-3" onclick="setSafetyRange('son-3')" class="chip">Son 3 Ay</button>
+            <button type="button" data-r="bu-yil" onclick="setSafetyRange('bu-yil')" class="chip">Bu Yıl</button>
+            <button type="button" data-r="tumu" onclick="setSafetyRange('tumu')" class="chip on">Tümü</button>
+          </div>
+
+          <!-- Alt sayfa: ÖZET -->
+          <div id="sf-view-ozet" class="sf-view">
+            <div class="stats four">
+              <div class="card stat link" onclick="setSafetyView('audit')"><b id="sf-kpi-audit">0</b><span>Safety Audit</span></div>
+              <div class="card stat link" onclick="setSafetyView('audit', 'uygunsuz')"><b id="sf-kpi-uygunsuz" class="c-red">0</b><span>Uygunsuzluk bulunan</span></div>
+              <div class="card stat link" onclick="setSafetyView('sio')"><b id="sf-kpi-sio">0</b><span>SİO bildirimi</span></div>
+              <div class="card stat link" onclick="setSafetyView('sio', 'acik')"><b id="sf-kpi-sio-acik" class="c-orange">0</b><span>Açık SİO</span></div>
+            </div>
+            <h2 class="section-title">Aylık Audit ve SİO</h2>
+            <div class="card pad">
+              <div class="chart-box"><canvas id="sf-chart-aylik" aria-label="Aylık Safety Audit ve SİO sayıları"></canvas></div>
+              <p class="muted-sm chart-note" id="sf-chart-aylik-not"></p>
+            </div>
+            <h2 class="section-title">Hat bazında bulgular</h2>
+            <div class="card pad">
+              <p class="muted-sm">Uygunsuzluk yazılan audit'ler ve SİO bildirimleri, hatta göre</p>
+              <div class="chart-box tall" id="sf-chart-hat-box"><canvas id="sf-chart-hat" aria-label="Hat bazında bulgu sayısı"></canvas></div>
+            </div>
+            <h2 class="section-title">En çok bulgu olan makineler</h2>
+            <div class="card pad">
+              <div class="table-wrap">
+                <table class="ios-table">
+                  <thead><tr><th>Hat / Makine</th><th class="text-right">Audit bulgusu</th><th class="text-right">SİO</th><th class="text-right">Toplam</th></tr></thead>
+                  <tbody id="sf-top-makine"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alt sayfa: AUDIT KAYITLARI -->
+          <div id="sf-view-audit" class="sf-view hidden">
+            <div class="toolbar filters">
+              <label class="search"><span data-icon="search"></span><input type="text" id="sf-search-audit" oninput="renderSafetyPage()" placeholder="Ad, hat, makine, bulgu ara..."></label>
+              <select id="sf-filter-audit" onchange="renderSafetyPage()" class="ios-select" aria-label="Audit filtresi">
+                <option value="">Tüm audit'ler</option>
+                <option value="uygunsuz">Uygunsuzluk bulunan</option>
+                <option value="temiz">Uygunsuzluk yok</option>
+              </select>
+              <button type="button" onclick="exportSafetyAuditsExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
+            </div>
+            <h2 class="section-title"><span><i class="fa-solid fa-shield-halved"></i> Safety Audit Kayıtları <span id="safety-audit-count" class="count orange">0</span></span></h2>
+            <div id="safety-audit-list" class="record-list"></div>
+          </div>
+
+          <!-- Alt sayfa: SİO BİLDİRİMLERİ -->
+          <div id="sf-view-sio" class="sf-view hidden">
+            <div class="toolbar filters">
+              <label class="search"><span data-icon="search"></span><input type="text" id="sf-search-sio" oninput="renderSafetyPage()" placeholder="No, ad, hat, makine ara..."></label>
+              <select id="sf-filter-sio" onchange="renderSafetyPage()" class="ios-select" aria-label="SİO filtresi">
+                <option value="">Tüm SİO'lar</option>
+                <option value="acik">Açık</option>
+                <option value="kapali">Kapalı</option>
+              </select>
+              <button type="button" onclick="exportSioExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
+            </div>
+            <h2 class="section-title"><span><i class="fa-solid fa-hard-hat"></i> SİO Bildirimleri <span id="sio-count" class="count orange">0</span></span></h2>
+            <div id="sio-list" class="record-list"></div>
+          </div>
         </section>
 
         <!-- FABRİKA İÇİN ÖNERİLER (kayıtlar) -->
@@ -810,6 +885,18 @@
         <button type="button" onclick="closeMachineModal()" class="btn tinted">Kapat</button>
         <button type="button" onclick="quickAddArizaFromModal()" class="btn grow-2"><i class="fa-solid fa-plus"></i> Bu Makineye Arıza Aç</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Safety Audit / SİO detayı (alt sayfa) -->
+  <div id="modal-safety-detay" class="portal-modal hidden">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sf-detay-baslik">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-head">
+        <div><strong id="sf-detay-baslik">Kayıt</strong><p class="sheet-sub" id="sf-detay-alt"></p></div>
+        <button type="button" onclick="closeSafetyDetay()" class="icon-btn" aria-label="Kapat"><span data-icon="x"></span></button>
+      </div>
+      <div id="sf-detay-govde"></div>
     </div>
   </div>
 

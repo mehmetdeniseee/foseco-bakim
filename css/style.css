@@ -1026,3 +1026,29 @@ body { font-size: 15px; }
 .alici input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (min-width: 768px) { :where(:root:not([data-view="mobile"])) .alici-grid { grid-template-columns: repeat(3, 1fr); } }
 .oneri-to { font-weight: 600; font-size: 13px; color: var(--blue); }
+
+/* ===== Safety Audit & SİO sayfası ===== */
+#sf-range { margin-bottom: 14px; flex-wrap: wrap; overflow: visible; }
+.chart-box.tall { height: auto; min-height: 140px; }
+.chart-note:empty { display: none; }
+.chart-note { margin-top: 8px; text-align: center; }
+.sf-card { display: block; width: 100%; text-align: left; border: 0; padding: 14px 16px; color: var(--text); cursor: pointer; font: inherit; transition: transform .1s; }
+.sf-card:active { transform: scale(.985); }
+.sf-line { margin-top: 6px; font-size: 15px; }
+.sf-sub { font-size: 13px; color: var(--text-2); margin-top: 1px; }
+.sf-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 99px; }
+.tag.red { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
+.tag.green { background: color-mix(in srgb, var(--green) 16%, transparent); color: color-mix(in srgb, var(--green) 75%, #000); }
+.tag.orange { background: color-mix(in srgb, var(--orange) 18%, transparent); color: color-mix(in srgb, var(--orange) 75%, #000); }
+.tag.gray { background: color-mix(in srgb, var(--text-2) 14%, transparent); color: var(--text-2); }
+.sf-text { margin: 8px 0 0; font-size: 13.5px; line-height: 1.4; }
+.sf-lbl { font-size: 12px; color: var(--text-2); }
+.sf-val { margin: 0; font-size: 15px; white-space: pre-wrap; }
+.sf-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sf-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.green { color: var(--green); } :root:not([data-theme="light"]) .tag.orange { color: var(--orange); } }
+:root[data-theme="dark"] .tag.green { color: var(--green); } :root[data-theme="dark"] .tag.orange { color: var(--orange); }
+@media (min-width: 768px) {
+  :where(:root:not([data-view="mobile"])) #sf-view-audit .record-list, :where(:root:not([data-view="mobile"])) #sf-view-sio .record-list { display: grid; grid-template-columns: repeat(2, 1fr); }
+}

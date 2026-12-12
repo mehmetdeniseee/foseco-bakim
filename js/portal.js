@@ -325,6 +325,8 @@ function switchTab(tabKey) {
         } else if (tabKey === "analiz") {
             try { renderAnalizler(); } catch (e) { console.warn(e); }
             try { renderSafetyAuditList(); } catch (e) { console.warn(e); }
+        } else if (tabKey === "safety") {
+            try { renderSafetyPage(); } catch (e) { console.warn(e); }
         } else if (tabKey === "oneriler") {
             try { renderFabrikaOnerileri(); } catch (e) { console.warn(e); }
         } else if (tabKey === "ariza-formlari") {
@@ -1735,6 +1737,14 @@ function showAuthView(view) {
         return;
     }
     hideEl(formOn);
+    if (view === "boxes" && typeof oneriFromApp !== "undefined" && oneriFromApp && currentUser) {
+        // Bakım içinden açılan form kapandı → portala geri dön
+        oneriFromApp = false;
+        const auth = document.getElementById("auth-screen");
+        if (auth) { auth.classList.add("hidden"); auth.style.display = "none"; }
+        try { if (isPaneVisible("tab-safety")) renderSafetyPage(); } catch (e) {}
+        try { renderFabrikaOnerileri(); } catch (e) {}
+    }
     if (view === "boxes") {
         showEl(boxArea, "");
         hideEl(formOp);
@@ -2379,6 +2389,7 @@ function applyRemoteData(data, reason) {
         try { if (typeof renderOperatorBildirimleri === "function") renderOperatorBildirimleri(); } catch (e) {}
         try { if (typeof renderArizaFormlariList === "function") renderArizaFormlariList(); } catch (e) {}
         try { renderFabrikaOnerileri(); } catch (e) {}
+        try { updateSafetyBadge(); if (isPaneVisible("tab-safety")) renderSafetyPage(); } catch (e) {}
     }
     return changed;
 }
@@ -2533,29 +2544,8 @@ function startAutoSync() {
 
 
 function renderSafetyAuditList() {
-    const box = document.getElementById("safety-audit-list");
-    const cnt = document.getElementById("safety-audit-count");
-    const sadeceAudit = (safetyAudits || []).filter(function (x) { return !isFabrikaOneri(x); });
-    const list = sadeceAudit.slice().reverse();
-    if (cnt) cnt.innerText = String(sadeceAudit.length);
-    if (!box) return;
-    if (!list.length) {
-        box.innerHTML = '<p class="text-slate-500 text-[11px] p-2">Henüz Safety Audit kaydı yok.</p>';
-        return;
-    }
-    box.innerHTML = list.map(function (k) {
-        return '<div class="border border-amber-200 rounded-lg p-2.5 bg-amber-50/40">' +
-            '<div class="flex justify-between gap-2">' +
-            '<span class="font-bold text-amber-900">' + (k.id || "") + '</span>' +
-            '<span class="text-slate-500 text-[10px]">' + String(k.tarih || "").replace("T", " ") + '</span>' +
-            '</div>' +
-            '<div class="mt-1 text-slate-800"><b>' + (k.ad || "") + '</b> · ' + (k.bolum || "") + '</div>' +
-            '<div class="text-slate-600">' + (k.hat || "") + ' / ' + (k.makine || "") + '</div>' +
-            (k.uygunsuzOlaylar ? '<div class="mt-1 text-rose-700"><b>Uygunsuz:</b> ' + k.uygunsuzOlaylar.substring(0, 120) + (k.uygunsuzOlaylar.length > 120 ? "…" : "") + '</div>' : '') +
-            (k.oneriler ? '<div class="text-emerald-800"><b>Öneri:</b> ' + k.oneriler.substring(0, 120) + (k.oneriler.length > 120 ? "…" : "") + '</div>' : '') +
-            (k.gorseller && k.gorseller.length ? '<div class="text-[10px] text-slate-500 mt-1">' + k.gorseller.length + ' görsel</div>' : '') +
-            '</div>';
-    }).join("");
+    // Safety Audit listesi artık "Safety Audit & SİO" sayfasında (renderSafetyPage)
+    try { updateSafetyBadge(); if (isPaneVisible("tab-safety")) renderSafetyPage(); } catch (e) {}
 }
 
 function exportSafetyAuditsExcel() {
@@ -2785,6 +2775,254 @@ function openVdKayit(tarih, vardiya, bakimci) {
 
 
 // ==========================================
+// SAFETY AUDIT & SİO SAYFASI (özet grafikleri + alt sayfalar)
+// ==========================================
+let sfView = "ozet", sfRange = "tumu", sfCharts = {};
+const SF_AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+
+function isPaneVisible(id) { const el = document.getElementById(id); return !!(el && !el.classList.contains("hidden") && el.style.display !== "none"); }
+function _sfDate(s) { if (!s) return null; const d = new Date(String(s).replace(" ", "T")); return isNaN(d) ? null : d; }
+function sfAuditler() { return (safetyAudits || []).filter(function (x) { return x && !isFabrikaOneri(x); }); }
+function sfSiolar() { return (arizalar || []).filter(function (a) { return a && a.bildirimTuru === "İSG Bildirimi"; }); }
+function sfAuditTarih(k) { return _sfDate(k.tarih); }
+function sfSioTarih(a) { return _sfDate(a.baslangic || a.tarih); }
+function sfUygunsuzMu(k) { const t = String(k.uygunsuzOlaylar || "").trim(); return !!t && t !== "-"; }
+function sfAcikMi(a) { return a.durum !== "Tamamlandı"; }
+
+function _sfAralik() {
+    const now = new Date(); let bas = null;
+    if (sfRange === "bu-ay") bas = new Date(now.getFullYear(), now.getMonth(), 1);
+    else if (sfRange === "son-3") bas = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    else if (sfRange === "bu-yil") bas = new Date(now.getFullYear(), 0, 1);
+    return bas;
+}
+function _sfFiltre(list, tarihFn) {
+    const bas = _sfAralik();
+    if (!bas) return list;
+    return list.filter(function (x) { const d = tarihFn(x); return d && d >= bas; });
+}
+
+function updateSafetyBadge() {
+    const b = document.getElementById("badge-menu-safety");
+    if (b) b.innerText = String(sfAuditler().length + sfSiolar().filter(sfAcikMi).length);
+}
+
+function setSafetyView(v, filtre) {
+    sfView = v || "ozet";
+    document.querySelectorAll("#sf-tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.sf === sfView); });
+    ["ozet", "audit", "sio"].forEach(function (k) {
+        const el = document.getElementById("sf-view-" + k);
+        if (el) el.classList.toggle("hidden", k !== sfView);
+    });
+    if (filtre !== undefined) {
+        const sel = document.getElementById(v === "sio" ? "sf-filter-sio" : "sf-filter-audit");
+        if (sel) sel.value = filtre;
+    }
+    renderSafetyPage();
+}
+
+function setSafetyRange(r) {
+    sfRange = r || "tumu";
+    document.querySelectorAll("#sf-range .chip").forEach(function (b) { b.classList.toggle("on", b.dataset.r === sfRange); });
+    renderSafetyPage();
+}
+
+function _sfRenkler() {
+    const dark = getComputedStyle(document.documentElement).getPropertyValue("--is-dark").trim() === "1";
+    // Doğrulanmış palet (renk körlüğü ve kontrast kontrolünden geçti)
+    return dark ? { audit: "#7d7aff", sio: "#d9731a", yuzey: "#2a2a2c", grid: "rgba(84,84,88,.45)", yazi: "rgba(235,235,245,.72)" }
+                : { audit: "#5856d6", sio: "#c4620a", yuzey: "#fff4c2", grid: "rgba(60,60,67,.10)", yazi: "rgba(60,60,67,.78)" };
+}
+
+function _sfChart(id, config) {
+    if (typeof Chart === "undefined") return;
+    if (sfCharts[id]) { try { sfCharts[id].destroy(); } catch (e) {} }
+    const el = document.getElementById(id);
+    if (!el) return;
+    sfCharts[id] = new Chart(el.getContext("2d"), config);
+}
+
+function renderSafetyPage() {
+    updateSafetyBadge();
+    const audits = _sfFiltre(sfAuditler(), sfAuditTarih);
+    const siolar = _sfFiltre(sfSiolar(), sfSioTarih);
+    const set = function (id, v) { const el = document.getElementById(id); if (el) el.innerText = String(v); };
+    set("sf-tab-audit", audits.length); set("sf-tab-sio", siolar.length);
+    set("sf-kpi-audit", audits.length); set("sf-kpi-uygunsuz", audits.filter(sfUygunsuzMu).length);
+    set("sf-kpi-sio", siolar.length); set("sf-kpi-sio-acik", siolar.filter(sfAcikMi).length);
+    if (sfView === "ozet") _sfOzet(audits, siolar);
+    else if (sfView === "audit") _sfAuditListe(audits);
+    else _sfSioListe(siolar);
+}
+
+function _sfOzet(audits, siolar) {
+    const R = _sfRenkler();
+    const ortak = {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+            legend: { position: "top", align: "start", labels: { boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 2, color: R.yazi, padding: 14 } },
+            tooltip: { padding: 10, cornerRadius: 10, boxPadding: 4 }
+        }
+    };
+    // 1) Aylık audit ve SİO (gruplu sütun)
+    const ayMap = {};
+    const ekle = function (d, alan) { if (!d) return; const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); ayMap[k] = ayMap[k] || { audit: 0, sio: 0 }; ayMap[k][alan]++; };
+    audits.forEach(function (k) { ekle(sfAuditTarih(k), "audit"); });
+    siolar.forEach(function (a) { ekle(sfSioTarih(a), "sio"); });
+    let aylar = Object.keys(ayMap).sort();
+    // Aradaki boş ayları da göster
+    if (aylar.length > 1) {
+        const tum = []; let [y, m] = aylar[0].split("-").map(Number); const [ys, ms] = aylar[aylar.length - 1].split("-").map(Number);
+        while (y < ys || (y === ys && m <= ms)) { tum.push(y + "-" + String(m).padStart(2, "0")); m++; if (m > 12) { m = 1; y++; } }
+        aylar = tum.slice(-12);
+    }
+    const etiket = aylar.map(function (k) { const [y, m] = k.split("-"); return SF_AYLAR[Number(m) - 1] + " " + String(y).slice(2); });
+    const bar = function (label, data, renk) { return { label, data, backgroundColor: renk, borderRadius: 4, borderSkipped: "bottom", maxBarThickness: 22, categoryPercentage: 0.7, barPercentage: 0.85 }; };
+    _sfChart("sf-chart-aylik", {
+        type: "bar",
+        data: { labels: etiket, datasets: [bar("Safety Audit", aylar.map(function (k) { return (ayMap[k] || {}).audit || 0; }), R.audit),
+                                           bar("SİO bildirimi", aylar.map(function (k) { return (ayMap[k] || {}).sio || 0; }), R.sio)] },
+        options: Object.assign({}, ortak, { scales: {
+            x: { grid: { display: false }, ticks: { color: R.yazi } },
+            y: { beginAtZero: true, ticks: { precision: 0, color: R.yazi }, grid: { color: R.grid }, border: { display: false } } } })
+    });
+    const not = document.getElementById("sf-chart-aylik-not");
+    if (not) not.innerText = aylar.length ? "" : "Seçilen aralıkta kayıt yok.";
+
+    // 2) Hat bazında bulgular (yatay, yığılmış)
+    const hatMap = {};
+    audits.filter(sfUygunsuzMu).forEach(function (k) { const h = k.hat || "Belirtilmemiş"; hatMap[h] = hatMap[h] || { audit: 0, sio: 0 }; hatMap[h].audit++; });
+    siolar.forEach(function (a) { const h = a.hat || "Belirtilmemiş"; hatMap[h] = hatMap[h] || { audit: 0, sio: 0 }; hatMap[h].sio++; });
+    const hatlar = Object.keys(hatMap).sort(function (a, b) { return (hatMap[b].audit + hatMap[b].sio) - (hatMap[a].audit + hatMap[a].sio); });
+    const box = document.getElementById("sf-chart-hat-box");
+    if (box) box.style.height = Math.max(140, 44 + hatlar.length * 34) + "px";
+    const yigin = function (label, data, renk) { return { label, data, backgroundColor: renk, borderColor: R.yuzey, borderWidth: { right: 2 }, borderRadius: 4, borderSkipped: false, maxBarThickness: 20 }; };
+    _sfChart("sf-chart-hat", {
+        type: "bar",
+        data: { labels: hatlar, datasets: [yigin("Audit bulgusu", hatlar.map(function (h) { return hatMap[h].audit; }), R.audit),
+                                           yigin("SİO bildirimi", hatlar.map(function (h) { return hatMap[h].sio; }), R.sio)] },
+        options: Object.assign({}, ortak, { indexAxis: "y", interaction: { mode: "index", intersect: false, axis: "y" }, scales: {
+            x: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: R.yazi }, grid: { color: R.grid }, border: { display: false } },
+            y: { stacked: true, grid: { display: false }, ticks: { color: R.yazi } } } })
+    });
+
+    // 3) En çok bulgu olan makineler
+    const mk = {};
+    audits.filter(sfUygunsuzMu).forEach(function (k) { const key = (k.hat || "-") + " / " + (k.makine || "-"); mk[key] = mk[key] || { audit: 0, sio: 0 }; mk[key].audit++; });
+    siolar.forEach(function (a) { const key = (a.hat || "-") + " / " + (a.makine || "-"); mk[key] = mk[key] || { audit: 0, sio: 0 }; mk[key].sio++; });
+    const top = Object.keys(mk).map(function (k) { return { k, a: mk[k].audit, s: mk[k].sio, t: mk[k].audit + mk[k].sio }; })
+        .sort(function (x, y) { return y.t - x.t; }).slice(0, 8);
+    const tb = document.getElementById("sf-top-makine");
+    if (tb) tb.innerHTML = top.length ? top.map(function (r) {
+        return '<tr><td>' + _esc(r.k) + '</td><td class="text-right">' + r.a + '</td><td class="text-right">' + r.s + '</td><td class="text-right"><b>' + r.t + '</b></td></tr>';
+    }).join("") : '<tr><td colspan="4" class="text-center text-slate-400 p-3">Bulgu yok</td></tr>';
+}
+
+function _sfAuditListe(audits) {
+    const q = ((document.getElementById("sf-search-audit") || {}).value || "").toLocaleLowerCase("tr-TR").trim();
+    const f = (document.getElementById("sf-filter-audit") || {}).value || "";
+    let list = audits.slice().sort(function (a, b) { return String(b.tarih || "").localeCompare(String(a.tarih || "")); });
+    if (f === "uygunsuz") list = list.filter(sfUygunsuzMu);
+    if (f === "temiz") list = list.filter(function (k) { return !sfUygunsuzMu(k); });
+    if (q) list = list.filter(function (k) { return [k.id, k.ad, k.bolum, k.hat, k.makine, k.uygunOlaylar, k.uygunsuzOlaylar, k.oneriler].join(" ").toLocaleLowerCase("tr-TR").indexOf(q) >= 0; });
+    const cnt = document.getElementById("safety-audit-count"); if (cnt) cnt.innerText = String(list.length);
+    const box = document.getElementById("safety-audit-list"); if (!box) return;
+    if (!list.length) { box.innerHTML = '<div class="card p-8 text-center"><p class="empty">Bu filtrede Safety Audit kaydı yok.</p></div>'; return; }
+    const kisa = function (t) { t = String(t || ""); return t.length > 140 ? t.slice(0, 140) + "…" : t; };
+    box.innerHTML = list.map(function (k) {
+        const bulgu = sfUygunsuzMu(k);
+        return '<button type="button" class="card sf-card" onclick="openSafetyDetay(\'audit\',\'' + _esc(k.id) + '\')">' +
+            '<div class="oneri-top"><span class="oneri-id">' + _esc(k.id) + '</span><span>' + _esc(String(k.tarih || "").replace("T", " ")) + '</span></div>' +
+            '<div class="sf-line"><b>' + _esc(k.ad) + '</b>' + (k.bolum ? ' · ' + _esc(k.bolum) : '') + '</div>' +
+            '<div class="sf-sub">' + _esc(k.hat || "-") + ' / ' + _esc(k.makine || "-") + '</div>' +
+            '<div class="sf-tags">' + (bulgu ? '<span class="tag red"><i class="fa-solid fa-triangle-exclamation"></i> Uygunsuzluk var</span>' : '<span class="tag green"><i class="fa-solid fa-circle-check"></i> Uygunsuzluk yok</span>') +
+            ((k.gorseller && k.gorseller.length) ? '<span class="tag gray">' + k.gorseller.length + ' görsel</span>' : '') + '</div>' +
+            (bulgu ? '<p class="sf-text"><b>Uygunsuz:</b> ' + _esc(kisa(k.uygunsuzOlaylar)) + '</p>' : '') +
+            '</button>';
+    }).join("");
+}
+
+function _sfSioListe(siolar) {
+    const q = ((document.getElementById("sf-search-sio") || {}).value || "").toLocaleLowerCase("tr-TR").trim();
+    const f = (document.getElementById("sf-filter-sio") || {}).value || "";
+    let list = siolar.slice().sort(function (a, b) { return String(b.baslangic || "").localeCompare(String(a.baslangic || "")); });
+    if (f === "acik") list = list.filter(sfAcikMi);
+    if (f === "kapali") list = list.filter(function (a) { return !sfAcikMi(a); });
+    if (q) list = list.filter(function (a) { return [a.id, a.operatorAd, a.bildiren, a.hat, a.makine, a.aciklama, a.tanim].join(" ").toLocaleLowerCase("tr-TR").indexOf(q) >= 0; });
+    const cnt = document.getElementById("sio-count"); if (cnt) cnt.innerText = String(list.length);
+    const box = document.getElementById("sio-list"); if (!box) return;
+    if (!list.length) { box.innerHTML = '<div class="card p-8 text-center"><p class="empty">Bu filtrede SİO bildirimi yok.</p></div>'; return; }
+    box.innerHTML = list.map(function (a) {
+        const acik = sfAcikMi(a);
+        const metin = String(a.aciklama || a.tanim || "");
+        return '<button type="button" class="card sf-card" onclick="openSafetyDetay(\'sio\',\'' + _esc(a.id) + '\')">' +
+            '<div class="oneri-top"><span class="oneri-id">' + _esc(a.id) + '</span><span>' + _esc(String(a.baslangic || "").replace("T", " ")) + '</span></div>' +
+            '<div class="sf-line"><b>' + _esc(a.operatorAd || a.bildiren || "-") + '</b>' + (a.operatorBolum ? ' · ' + _esc(a.operatorBolum) : '') + '</div>' +
+            '<div class="sf-sub">' + _esc(a.hat || "-") + ' / ' + _esc(a.makine || "-") + '</div>' +
+            '<div class="sf-tags">' + (acik ? '<span class="tag orange"><i class="fa-solid fa-triangle-exclamation"></i> Açık</span>' : '<span class="tag green"><i class="fa-solid fa-circle-check"></i> Kapalı</span>') +
+            ((a.gorseller && a.gorseller.length) ? '<span class="tag gray">' + a.gorseller.length + ' görsel</span>' : '') + '</div>' +
+            '<p class="sf-text">' + _esc(metin.length > 160 ? metin.slice(0, 160) + "…" : metin) + '</p>' +
+            '</button>';
+    }).join("");
+}
+
+function openSafetyDetay(tip, id) {
+    const m = document.getElementById("modal-safety-detay"); if (!m) return;
+    const row = function (l, v) { return '<div class="row col"><span class="grow sf-lbl">' + l + '</span><p class="sf-val">' + (_esc(v || "-")) + '</p></div>'; };
+    let govde = "", baslik = "", alt = "", gorseller = [], altButon = "";
+    if (tip === "audit") {
+        const k = sfAuditler().find(function (x) { return x.id === id; }); if (!k) return;
+        baslik = "Safety Audit"; alt = k.id + " · " + String(k.tarih || "").replace("T", " ");
+        govde = '<div class="list">' + row("Adı Soyadı", k.ad) + row("Bölüm", k.bolum) + row("Hat / Makine", (k.hat || "-") + " / " + (k.makine || "-")) + '</div>' +
+            '<div class="list mt">' + row("Gördüğü uygun olaylar", k.uygunOlaylar) + row("Gördüğü uygunsuz olaylar", k.uygunsuzOlaylar) + row("Öneriler", k.oneriler) + '</div>';
+        gorseller = k.gorseller || [];
+    } else {
+        const a = sfSiolar().find(function (x) { return x.id === id; }); if (!a) return;
+        baslik = "SİO Bildirimi"; alt = a.id + " · " + String(a.baslangic || "").replace("T", " ");
+        govde = '<div class="list">' + row("Bildiren", a.bildiren || a.operatorAd) + row("Hat / Makine", (a.hat || "-") + " / " + (a.makine || "-")) +
+            row("Durum", a.durum) + row("Müdahale eden", a.bakimci) + '</div>' +
+            '<div class="list mt">' + row("Açıklama", a.aciklama || a.tanim) + (a.durum === "Tamamlandı" ? row("Yapılan işlem", a.neden) : "") + '</div>';
+        gorseller = a.gorseller || [];
+        if (sfAcikMi(a)) altButon = '<div class="btn-row"><button type="button" class="btn green grow-2" onclick="closeSafetyDetay(); openArizaKapatModal(\'' + _esc(a.id) + '\')"><i class="fa-solid fa-check-double"></i> Müdahale Et &amp; Kapat</button></div>';
+    }
+    if (gorseller.length) {
+        govde += '<p class="group-label">Fotoğraflar</p><div class="sf-photos">' + gorseller.map(function (g, i) {
+            return '<img src="' + g.data + '" alt="görsel ' + (i + 1) + '" onclick="openGorselLightbox(this.src)">';
+        }).join("") + '</div>';
+    }
+    document.getElementById("sf-detay-baslik").innerText = baslik;
+    document.getElementById("sf-detay-alt").innerText = alt;
+    document.getElementById("sf-detay-govde").innerHTML = govde + altButon;
+    m.classList.remove("hidden"); m.classList.add("flex");
+}
+function closeSafetyDetay() {
+    const m = document.getElementById("modal-safety-detay"); if (!m) return;
+    m.classList.add("hidden"); m.classList.remove("flex");
+}
+
+function exportSioExcel() {
+    const list = sfSiolar();
+    if (!list.length) { alert("İndirilecek SİO bildirimi yok."); return; }
+    const rows = list.map(function (a) {
+        return { "No": a.id, "Tarih": String(a.baslangic || "").replace("T", " "), "Bildiren": a.operatorAd || a.bildiren || "", "Bölüm / Vardiya": a.operatorBolum || "",
+                 "Hat": a.hat || "", "Makine": a.makine || "", "Açıklama": a.aciklama || a.tanim || "", "Durum": a.durum || "",
+                 "Müdahale Eden": a.bakimci || "", "Yapılan İşlem": a.durum === "Tamamlandı" ? (a.neden || "") : "", "Görsel Sayısı": (a.gorseller || []).length };
+    });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "SİO Bildirimleri");
+    _xlsxDownload(wb, "FOSECO_SIO_Bildirimleri_" + _dateStamp() + ".xlsx");
+}
+
+// Giriş ekranındaki formları (Safety, Öneri) bakım içinden açmak için
+function openAuthForm(view) {
+    oneriFromApp = !!currentUser;
+    const auth = document.getElementById("auth-screen");
+    if (auth) { auth.classList.remove("hidden"); auth.style.display = ""; auth.scrollTop = 0; }
+    showAuthView(view);
+}
+
+// ==========================================
 // FABRİKA İÇİN ÖNERİLER (mail veya WhatsApp)
 // ==========================================
 const ONERI_MAIL_TO = "mehmet.deniz@vesuvius.com";
@@ -2965,5 +3203,5 @@ function handleOneriWhatsApp() {
     _oneriSifirla();
 }
 
-window.addEventListener("load", function () { try { renderFabrikaOnerileri(); } catch (e) {} });
+window.addEventListener("load", function () { try { renderFabrikaOnerileri(); } catch (e) {} try { updateSafetyBadge(); } catch (e) {} });
 window.onload = function() { populateOperatorHats(); initApp(); startAutoSync(); };

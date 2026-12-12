@@ -16,6 +16,7 @@
     { id: "malzeme", title: "Malzeme Girişi", tab: "Malzeme", icon: "package-plus", color: "#00c7be", more: true },
     { id: "vardiya", title: "Vardiya Defteri", tab: "Vardiya", icon: "book-open", color: "#af52de", more: true },
     { id: "analiz", title: "Raporlar & Analiz", tab: "Raporlar", icon: "chart-column", color: "#007aff", more: true },
+    { id: "safety", title: "Safety Audit & SİO", tab: "Safety", icon: "shield-half", color: "#ff9500", more: true, badge: "badge-menu-safety" },
     { id: "oneriler", title: "Fabrika Önerileri", tab: "Öneriler", icon: "lightbulb", color: "#ffcc00", more: true, badge: "badge-menu-oneri" },
     { id: "operator-bildirimleri", title: "Operatör Bildirimleri", tab: "Operatör", icon: "user-pen", color: "#30b0c7", more: true, badge: "badge-menu-operator" },
     { id: "daha", title: "Daha Fazla", tab: "Daha Fazla", icon: "ellipsis", color: "#8e8e93", hidden: true },
@@ -170,7 +171,7 @@
       el.hidden = !v || v === "0";
     });
   }
-  ["badge-menu-acik-ariza", "badge-menu-operator", "badge-menu-oneri"].forEach((id) => {
+  ["badge-menu-acik-ariza", "badge-menu-operator", "badge-menu-oneri", "badge-menu-safety"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) new MutationObserver(mirrorBadges).observe(el, { childList: true, characterData: true, subtree: true });
   });
@@ -242,13 +243,16 @@
   // Alt sayfa (modal) arka planına dokununca kapat
   document.querySelectorAll(".portal-modal").forEach((m) => m.addEventListener("click", (e) => {
     if (e.target !== m) return;
-    if (m.id === "modal-ariza-kapat") closeArizaKapatModal(); else closeMachineModal();
+    if (m.id === "modal-ariza-kapat") closeArizaKapatModal();
+    else if (m.id === "modal-safety-detay") closeSafetyDetay();
+    else closeMachineModal();
   }));
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!$("#alertBackdrop").hidden) { $("#alertOk").click(); return; }
     sheet.close();
     try { closeMachineModal(); } catch (err) {}
+    try { closeSafetyDetay(); } catch (err) {}
   });
   window.addEventListener("scroll", () => $("#topbar").classList.toggle("scrolled", scrollY > 30), { passive: true });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshChart);
