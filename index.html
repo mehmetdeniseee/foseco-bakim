@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd000" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FOSECO Bakım">
+  <meta name="robots" content="noindex, nofollow">
+  <title>FOSECO · Teknik Bakım Portalı</title>
+  <script>
+    // Kayıtlı görünüm/tema tercihini sayfa çizilmeden uygula
+    try {
+      var p = JSON.parse(localStorage.getItem("dt-prefs") || "{}"), r = document.documentElement;
+      if (p.theme === "light" || p.theme === "dark") r.dataset.theme = p.theme;
+      if (p.view === "mobile" || p.view === "desktop") r.dataset.view = p.view;
+      if (p.view === "desktop" && Math.min(screen.width, screen.height) < 1000)
+        document.querySelector('meta[name="viewport"]').setAttribute("content", "width=1180");
+    } catch (e) {}
+  </script>
+  <link rel="icon" href="img/foseco-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="img/foseco-logo.png">
+  <link rel="stylesheet" href="css/tw.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body id="app-body">
+
+  <!-- ===================== GİRİŞ EKRANI ===================== -->
+  <div id="auth-screen" class="auth">
+    <div class="auth-inner">
+      <div class="auth-top">
+        <div class="head-actions">
+          <button type="button" class="round-btn" data-action="prefs" aria-label="Görünüm: mobil / masaüstü"><span data-icon="monitor-smartphone" data-pref-icon="view"></span></button>
+          <button type="button" class="round-btn" data-action="prefs" aria-label="Tema: açık / koyu"><span data-icon="sun-moon" data-pref-icon="theme"></span></button>
+        </div>
+        <div class="auth-logo"><img src="img/foseco-logo.png" alt="FOSECO Logo" width="200" height="200"></div>
+        <h1 class="large-title auth-title">FOSECO <span class="accent">PORTAL</span></h1>
+        <p class="home-tag">Teknik Bakım Portalı</p>
+      </div>
+
+      <!-- 1. KADEME: SEÇİM EKRANI -->
+      <div id="auth-selection-boxes" class="auth-choices">
+        <button type="button" onclick="showAuthView('safety')" class="card auth-choice">
+          <span class="ico-lg" style="background:#ff9500"><i class="fa-solid fa-shield-halved"></i></span>
+          <span class="grow"><strong>SAFETY AUDIT VE SİO'LAR</strong><small>İş güvenliği denetim &amp; SİO bildirimleri</small></span>
+          <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+        </button>
+        <button type="button" onclick="showAuthView('operator')" class="card auth-choice">
+          <span class="ico-lg" style="background:#34c759"><i class="fa-solid fa-user-pen"></i></span>
+          <span class="grow"><strong>OPERATÖR</strong><small>Arıza &amp; Öneri Bildirimi</small></span>
+          <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+        </button>
+        <button type="button" onclick="showAuthView('bakim')" class="card auth-choice">
+          <span class="ico-lg" style="background:#5856d6"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+          <span class="grow"><strong>BAKIM</strong><small>Teknik Bakım Girişi</small></span>
+          <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+        </button>
+      </div>
+
+      <!-- 2. KADEME: OPERATÖR BİLDİRİM FORMU -->
+      <form id="auth-form-operator" onsubmit="handleOperatorSubmit(event)" class="form auth-form hidden">
+        <div class="form-head">
+          <button type="button" onclick="showAuthView('boxes')" class="back-link"><i class="fa-solid fa-chevron-left"></i> Geri Dön</button>
+          <h2><i class="fa-solid fa-user-pen"></i> Operatör Bildirim Formu</h2>
+        </div>
+        <div class="list">
+          <div class="field"><label for="op-ad">Operatör Adı Soyadı *</label><input type="text" id="op-ad" required placeholder="Adınız Soyadınız"></div>
+          <div class="field"><label for="op-bolum">Bölümü / Vardiya *</label><input type="text" id="op-bolum" required placeholder="Örn: 1. Vardiya"></div>
+        </div>
+        <p class="group-label">Bildirim Türü *</p>
+        <div class="seg-radio three">
+          <label class="tone-red"><input type="radio" name="op-tur" value="Arıza Bildirimi" checked><span><i class="fa-solid fa-triangle-exclamation"></i> Arıza Bildirimi</span></label>
+          <label class="tone-green"><input type="radio" name="op-tur" value="İyileştirme / Öneri"><span><i class="fa-solid fa-lightbulb"></i> Öneri / İyileştirme</span></label>
+          <label class="tone-orange"><input type="radio" name="op-tur" value="İSG Bildirimi"><span><i class="fa-solid fa-hard-hat"></i> İSG Bildirimi</span></label>
+        </div>
+        <div class="list mt">
+          <div class="field"><label for="op-hat">Hat İsmi *</label>
+            <select id="op-hat" required onchange="updateMakineDropdown('op-hat', 'op-makine')"><option value="">-- Hat Seçiniz --</option></select></div>
+          <div class="field"><label for="op-makine">Makine İsmi *</label>
+            <select id="op-makine" required><option value="">-- Önce Hat Seçiniz --</option></select></div>
+        </div>
+        <div class="list mt">
+          <div class="field area"><label for="op-aciklama">Arıza / Öneri Detayı (Açıklama) *</label>
+            <textarea id="op-aciklama" rows="3" required placeholder="Açıklamanızı buraya yazınız..."></textarea></div>
+        </div>
+        <div class="list mt">
+          <div class="field file"><label for="op-gorsel">Fotoğraf / Resim <small>(isteğe bağlı, max 3)</small></label>
+            <input type="file" id="op-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('op-gorsel','op-gorsel-preview')">
+            <div id="op-gorsel-preview" class="thumbs"></div></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" onclick="showAuthView('boxes')" class="btn tinted">Vazgeç</button>
+          <button type="submit" class="btn grow-2"><i class="fa-solid fa-paper-plane"></i> <span>Bildirimi İlet</span></button>
+        </div>
+      </form>
+
+      <!-- SAFETY AUDIT / SİO FORMU -->
+      <form id="auth-form-safety" onsubmit="handleSafetySubmit(event)" class="form auth-form hidden">
+        <div class="form-head">
+          <button type="button" onclick="showAuthView('boxes')" class="back-link"><i class="fa-solid fa-chevron-left"></i> Geri Dön</button>
+          <h2><i class="fa-solid fa-clipboard-check"></i> SAFETY AUDIT FORMU</h2>
+        </div>
+        <div class="list">
+          <div class="field"><label for="sf-ad">1. Adı Soyadı *</label><input type="text" id="sf-ad" required placeholder="Adınız Soyadınız"></div>
+          <div class="field"><label for="sf-bolum">2. Çalıştığı Bölüm *</label><input type="text" id="sf-bolum" required placeholder="Bölüm / birim"></div>
+          <div class="field"><label for="sf-hat">3. Denetleyeceği Hat *</label>
+            <select id="sf-hat" required onchange="updateMakineDropdown('sf-hat','sf-makine')"><option value="">-- Hat Seçiniz --</option></select></div>
+          <div class="field"><label for="sf-makine">4. Makine *</label>
+            <select id="sf-makine" required><option value="">-- Makine Seçiniz --</option></select></div>
+        </div>
+        <div class="list mt">
+          <div class="field area"><label for="sf-uygun">5. Gördüğü Uygun Olaylar</label><textarea id="sf-uygun" rows="3" placeholder="Uygun görülen durumlar..."></textarea></div>
+          <div class="field area"><label for="sf-uygunsuz">6. Gördüğü Uygunsuz Olaylar</label><textarea id="sf-uygunsuz" rows="3" placeholder="Uygunsuz görülen durumlar..."></textarea></div>
+          <div class="field area"><label for="sf-oneri">7. Önerileri</label><textarea id="sf-oneri" rows="3" placeholder="Öneri ve iyileştirme önerileri..."></textarea></div>
+        </div>
+        <div class="list mt">
+          <div class="field file"><label for="sf-gorsel">8. Resim Ekleme <small>(isteğe bağlı, max 3)</small></label>
+            <input type="file" id="sf-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('sf-gorsel','sf-gorsel-preview')">
+            <div id="sf-gorsel-preview" class="thumbs"></div></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" onclick="showAuthView('boxes')" class="btn tinted">Vazgeç</button>
+          <button type="submit" class="btn orange grow-2">Audit Formunu Gönder</button>
+        </div>
+      </form>
+
+      <!-- 3. KADEME: BAKIMCI GİRİŞ FORMU -->
+      <form id="auth-form-bakim" onsubmit="handleLogin(event)" class="form auth-form hidden">
+        <div class="form-head">
+          <button type="button" onclick="showAuthView('boxes')" class="back-link"><i class="fa-solid fa-chevron-left"></i> Geri Dön</button>
+          <h2><i class="fa-solid fa-screwdriver-wrench"></i> Teknik Bakım Girişi</h2>
+        </div>
+        <div class="list">
+          <div class="field"><label for="login-user">Kullanıcı Adı</label><input type="text" id="login-user" required placeholder="Kullanıcı Adınız" class="uppercase" autocomplete="username" autocapitalize="characters"></div>
+          <div class="field"><label for="login-pass">Şifre</label><input type="password" id="login-pass" required placeholder="••••••" value="" autocomplete="current-password"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" onclick="showAuthView('boxes')" class="btn tinted">Geri</button>
+          <button type="submit" onclick="return handleLogin(event)" class="btn grow-2">Giriş Yap</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== UYGULAMA KABUĞU ===================== -->
+  <div class="app">
+    <!-- iPad / masaüstü: yan menü -->
+    <aside class="sidebar" aria-label="Menü">
+      <div class="brand" onclick="goHome()" role="button" tabindex="0">
+        <img class="brand-img" src="img/foseco-logo.png" alt="FOSECO logo" width="48" height="48">
+        <div>
+          <strong>FOSECO</strong>
+          <small>Teknik Bakım Portalı</small>
+        </div>
+      </div>
+      <nav class="side-nav" id="sideNav"></nav>
+      <div class="side-user card">
+        <span class="ico" style="background:#8e8e93"><span data-icon="circle-user"></span></span>
+        <span class="grow"><b id="side-user-name">—</b><small id="side-sync">Senkron: —</small></span>
+      </div>
+      <button type="button" class="side-call" onclick="logout()"><span data-icon="log-out"></span> Çıkış</button>
+    </aside>
+
+    <!-- İçerik -->
+    <main class="main">
+      <header class="topbar" id="topbar">
+        <span class="topbar-title" id="smallTitle"></span>
+      </header>
+      <div class="page" id="page">
+
+        <!-- 1. ANA SAYFA & ÖZET PANELİ -->
+        <section id="tab-anasayfa" class="tab-pane">
+          <div class="home-head">
+            <img class="home-logo" src="img/foseco-logo.png" alt="FOSECO logo" width="64" height="64">
+            <div><h1 class="large-title">FOSECO <span class="accent">Bakım</span></h1><p class="home-tag">Teknik Bakım Portalı</p></div>
+            <div class="head-actions">
+              <button type="button" class="round-btn" data-action="prefs" aria-label="Görünüm: mobil / masaüstü"><span data-icon="monitor-smartphone" data-pref-icon="view"></span></button>
+              <button type="button" class="round-btn" data-action="prefs" aria-label="Tema: açık / koyu"><span data-icon="sun-moon" data-pref-icon="theme"></span></button>
+            </div>
+          </div>
+          <p class="subtitle">Teknik Arıza, Duruş Takip &amp; Yedek Parça Yönetim Portalı</p>
+
+          <div class="list session">
+            <div class="row has-ico">
+              <span class="ico" style="background:#34c759"><span data-icon="circle-user"></span></span>
+              <span class="grow"><b id="header-user-info">Oturum Açık</b><small id="sync-status" class="sync-status">Senkron: —</small></span>
+              <button type="button" onclick="logout()" class="pill-btn red" title="Ana giriş ekranına dön"><i class="fa-solid fa-right-from-bracket"></i> Çıkış</button>
+            </div>
+          </div>
+
+          <div class="stats four">
+            <div onclick="switchTab('ariza-formlari'); setArizaFormView('acik');" class="card stat link" title="Açık Arıza Formlarını Gör">
+              <b class="c-red" id="kpi-aktif-ariza">0</b><span>Açık Arızalar <i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+            </div>
+            <div class="card stat"><b class="c-orange" id="kpi-kritik-stok">0</b><span>Kritik Stok Kalemi</span></div>
+            <div class="card stat"><b class="c-indigo" id="kpi-durus">0 dk</b><span>Toplam Duruş</span></div>
+            <div class="card stat"><b class="c-green">90</b><span>Tanımlı İstasyon</span></div>
+          </div>
+
+          <section class="hero mt">
+            <div class="hero-art"><span data-icon="factory"></span></div>
+            <span class="pill"><span data-icon="wrench"></span> FOSECO ENDÜSTRİYEL BAKIM VE ONARIM</span>
+            <h2>Arıza, duruş ve<br>yedek parça tek ekranda.</h2>
+            <p>Teknik Arıza, Duruş Takip &amp; Yedek Parça Yönetim Portalı</p>
+            <div class="hero-actions">
+              <button type="button" class="btn white" onclick="switchTab('ariza')"><span data-icon="triangle-alert"></span> Arıza Bildir</button>
+              <button type="button" class="btn glass" onclick="switchTab('ariza-formlari'); setArizaFormView('acik');"><span data-icon="clipboard-list"></span> Açık Arızalar</button>
+            </div>
+          </section>
+
+          <h2 class="section-title">Ana İşlem Menüsü</h2>
+          <div class="list menu">
+            <button type="button" onclick="switchTab('hatlar')" class="row has-ico">
+              <span class="ico" style="background:#34c759"><i class="fa-solid fa-network-wired"></i></span>
+              <span class="grow">Hatlar &amp; Makineler (Sicil Kartları)</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('ariza')" class="row has-ico">
+              <span class="ico" style="background:#ff9500"><i class="fa-solid fa-triangle-exclamation"></i></span>
+              <span class="grow">Arıza Bildirim &amp; Müdahale Girişi</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('ariza-formlari')" class="row has-ico">
+              <span class="ico" style="background:#ff3b30"><i class="fa-solid fa-clipboard-list"></i></span>
+              <span class="grow">Arıza Formları (Açık &amp; Kapalı Takip)</span>
+              <span id="badge-menu-acik-ariza" class="count red">0</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('ariza-formlari'); setFormSourceFilter('operator');" class="row has-ico">
+              <span class="ico" style="background:#30b0c7"><i class="fa-solid fa-user-pen"></i></span>
+              <span class="grow">Operatör Bildirimleri <small>(ortak liste)</small></span>
+              <span id="badge-menu-operator" class="count green">0</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('malzeme')" class="row has-ico">
+              <span class="ico" style="background:#00c7be"><i class="fa-solid fa-dolly"></i></span>
+              <span class="grow">Depo Malzeme Girişi (Satın Alma)</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('stok')" class="row has-ico">
+              <span class="ico" style="background:#5856d6"><i class="fa-solid fa-boxes-stacked"></i></span>
+              <span class="grow">Depo Stok Durumu &amp; Kart Tanımla</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('vardiya')" class="row has-ico">
+              <span class="ico" style="background:#af52de"><i class="fa-solid fa-book"></i></span>
+              <span class="grow">Vardiya Defteri</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="switchTab('analiz')" class="row has-ico">
+              <span class="ico" style="background:#007aff"><i class="fa-solid fa-chart-column"></i></span>
+              <span class="grow">Raporlar &amp; Duruş Analizleri</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="exportFullReportExcel()" class="row has-ico">
+              <span class="ico" style="background:#1d6f42"><i class="fa-solid fa-file-excel"></i></span>
+              <span class="grow">Tam Raporu Excel İndir (Stok + Arızalar)</span>
+              <span class="chev"><i class="fa-solid fa-download"></i></span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. HATLARDAN MAKİNEYE SEÇİMLİ AĞAÇ YAPISI -->
+        <section id="tab-hatlar" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfaya Dön</button>
+          <h1 class="large-title">Hatlar &amp; Makineler</h1>
+          <p class="subtitle"><b>Fabrika Hatları &amp; Makine Sicil Portalı.</b> Hat seçin, makineye dokunarak geçmiş arızalarını ve değişen parçalarını inceleyin.</p>
+          <div id="hat-selection-area">
+            <p class="group-label">Hat Seçimi</p>
+            <div class="hat-grid" id="hat-select-buttons"></div>
+          </div>
+          <div id="makineler-container" class="hidden">
+            <div class="card selected-hat">
+              <div>
+                <small>Seçilen Hat</small>
+                <h3 id="selected-hat-title">-</h3>
+              </div>
+              <button type="button" onclick="backToHatSelection()" class="pill-btn"><i class="fa-solid fa-chevron-left"></i> Hatlara Dön</button>
+            </div>
+            <div class="machine-grid" id="hat-makineleri-grid"></div>
+          </div>
+        </section>
+
+        <!-- 3. ARIZA GİRİŞİ -->
+        <section id="tab-ariza" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <h1 class="large-title">Arıza Girişi</h1>
+          <p class="subtitle">Arıza Bildirim &amp; Müdahale Formu</p>
+
+          <form id="form-ariza" onsubmit="handleArizaSubmit(event)" class="form">
+            <div class="form-cols">
+              <div>
+                <p class="group-label">Hat &amp; Makine</p>
+                <div class="list">
+                  <div class="field"><label for="arz-hat">İlgili Hat *</label>
+                    <select id="arz-hat" required onchange="updateMakineDropdown('arz-hat', 'arz-makine')"><option value="">-- Hat Seçiniz --</option></select></div>
+                  <div class="field"><label for="arz-makine">Makine / İstasyon *</label>
+                    <select id="arz-makine" required><option value="">-- Önce Hat Seçiniz --</option></select></div>
+                  <div class="field"><label for="arz-sinif">Arıza Sınıfı *</label>
+                    <select id="arz-sinif" required>
+                      <option value="Mekanik">Mekanik</option>
+                      <option value="Elektrik">Elektrik</option>
+                      <option value="Pnömatik">Pnömatik</option>
+                      <option value="Hidrolik">Hidrolik</option>
+                      <option value="Otomasyon">Otomasyon &amp; PLC</option>
+                      <option value="Doğalgaz &amp; Buhar">Doğalgaz &amp; Buhar</option>
+                      <option value="Genel / Tesis">Genel Tesis</option>
+                    </select></div>
+                </div>
+
+                <p class="group-label">Kişiler &amp; Zaman</p>
+                <div class="list">
+                  <div class="field"><label for="arz-bildiren">Arızayı Bildiren *</label><input type="text" id="arz-bildiren" required placeholder="Vardiya Amiri / Operatör"></div>
+                  <div class="field"><label for="arz-bakimci">Müdahale Eden Bakımcı *</label><input type="text" id="arz-bakimci" required readonly class="readonly-strong"></div>
+                  <div class="field"><label for="arz-baslangic">Müdahale Başlangıç *</label><input type="datetime-local" id="arz-baslangic" required></div>
+                  <div class="field"><label for="arz-bitis">Müdahale Bitiş</label><input type="datetime-local" id="arz-bitis"></div>
+                </div>
+
+                <p class="group-label">Hat Duruşu Var mı? <span class="normal">(müdahale süresinden ayrı)</span></p>
+                <div class="seg-radio">
+                  <label><input type="radio" name="arz-durus-var" value="hayir" checked onchange="toggleArizaDurus()"><span>Yok</span></label>
+                  <label><input type="radio" name="arz-durus-var" value="evet" onchange="toggleArizaDurus()"><span>Var</span></label>
+                </div>
+                <div id="arz-durus-input-wrap" class="list mt hidden">
+                  <div class="field"><label for="arz-durus">Duruş Süresi (dakika) — elle girin</label><input type="number" id="arz-durus" min="0" placeholder="Örn: 45" class="num-strong"></div>
+                </div>
+              </div>
+
+              <div>
+                <p class="group-label">Kullanılan Yedek Parça (Depodan Düşer)</p>
+                <div class="list">
+                  <div class="field stack"><select id="arz-parca" onchange="showParcaStokInfo()" aria-label="Kullanılan Yedek Parça"></select>
+                    <div id="arz-parca-info" class="field-note"></div></div>
+                  <div class="field"><label for="arz-miktar">Miktar</label><input type="number" id="arz-miktar" min="1" value="1" class="num-strong"></div>
+                  <div class="field"><label for="arz-durum">Durum *</label>
+                    <select id="arz-durum" required>
+                      <option value="Tamamlandı">Tamamlandı</option>
+                      <option value="Devam Ediyor">Devam Ediyor</option>
+                      <option value="Açık">Açık</option>
+                    </select></div>
+                </div>
+
+                <p class="group-label">Açıklama</p>
+                <div class="list">
+                  <div class="field area"><label for="arz-tanim">Arıza Belirtisi *</label><textarea id="arz-tanim" rows="2" required placeholder="Arıza belirtisi..."></textarea></div>
+                  <div class="field area"><label for="arz-neden">Kök Neden Analizi &amp; Müdahale *</label><textarea id="arz-neden" rows="2" required placeholder="Yapılan işlem ve kök neden..."></textarea></div>
+                </div>
+                <div class="list mt">
+                  <div class="field file"><label for="arz-gorsel">Fotoğraf / Resim <small>(isteğe bağlı, max 3)</small></label>
+                    <input type="file" id="arz-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('arz-gorsel','arz-gorsel-preview')">
+                    <div id="arz-gorsel-preview" class="thumbs"></div></div>
+                </div>
+              </div>
+            </div>
+            <button type="submit" class="btn block mt"><i class="fa-solid fa-check"></i> Arızayı Kaydet &amp; Stoktan Düş</button>
+          </form>
+        </section>
+
+        <!-- 4. MALZEME GİRİŞİ -->
+        <section id="tab-malzeme" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <h1 class="large-title">Malzeme Girişi</h1>
+          <p class="subtitle">Depo Malzeme Girişi (Satın Alma)</p>
+          <div class="note-card card"><i class="fa-solid fa-circle-info"></i><span>Telefon ve bilgisayar ayrı kayıt tutar. Aktarım için <b>Depo Stok → Yedek Al / Yedek Yükle</b> kullanın.</span></div>
+          <form id="form-malzeme" onsubmit="handleMalzemeSubmit(event)" class="form mt">
+            <div class="list">
+              <div class="field stack"><label for="malz-parca">Parça *</label><select id="malz-parca" required></select></div>
+              <div class="field"><label for="malz-firma">Tedarikçi *</label><input type="text" id="malz-firma" required placeholder="Firma"></div>
+              <div class="field"><label for="malz-miktar">Miktar *</label><input type="number" id="malz-miktar" min="1" required placeholder="Adet" class="num-strong c-green"></div>
+            </div>
+            <button type="submit" class="btn green block mt"><i class="fa-solid fa-plus"></i> Stoğa Ekle</button>
+          </form>
+        </section>
+
+        <!-- 5. STOK VE YENİ KART -->
+        <section id="tab-stok" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <h1 class="large-title">Depo Stok</h1>
+          <p class="subtitle">Depo Stok Durumu &amp; Kart Tanımla</p>
+
+          <h2 class="section-title">Yeni Yedek Parça Kartı Tanımla</h2>
+          <form id="form-yeni-kart" onsubmit="handleYeniKartSubmit(event)" class="form">
+            <div class="list">
+              <div class="field"><label for="kart-kod">Parça Kodu *</label><input type="text" id="kart-kod" required placeholder="Örn: ELK-105" class="uppercase"></div>
+              <div class="field"><label for="kart-ad">Parça Adı *</label><input type="text" id="kart-ad" required placeholder="Parça adı"></div>
+              <div class="field"><label for="kart-stok">Stok</label><input type="number" id="kart-stok" min="0" value="0" placeholder="Stok" class="num-strong"></div>
+              <div class="field"><label for="kart-kritik">Kritik Limit *</label><input type="number" id="kart-kritik" min="1" value="2" placeholder="Kritik" class="num-strong c-red"></div>
+            </div>
+            <button type="submit" class="btn block mt"><i class="fa-solid fa-floppy-disk"></i> Parça Kartını Kaydet</button>
+          </form>
+
+          <h2 class="section-title">Canlı Depo Stok</h2>
+          <div class="card pad">
+            <div class="toolbar">
+              <button type="button" onclick="exportStockToExcel()" class="pill-btn green" title="Excel olarak indir"><i class="fa-solid fa-file-excel"></i><span>Excel İndir</span></button>
+              <button type="button" onclick="exportKritikStokExcel()" class="pill-btn red" title="Kritik stok Excel"><i class="fa-solid fa-triangle-exclamation"></i><span>Kritik Excel</span></button>
+              <button type="button" onclick="exportFullBackup()" class="pill-btn dark" title="Tüm veriyi yedekle (telefon↔web aktarım)"><i class="fa-solid fa-cloud-arrow-down"></i><span>Yedek Al</span></button>
+              <label class="pill-btn indigo" title="Yedek dosyasını yükle">
+                <i class="fa-solid fa-cloud-arrow-up"></i><span>Yedek Yükle</span>
+                <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="importFullBackup(event)">
+              </label>
+            </div>
+            <div class="toolbar filters">
+              <select id="filter-stok-tip" onchange="renderStokTable()" class="ios-select" aria-label="Malzeme filtresi">
+                <option value="">Tüm Malzemeler (1228 Kalem)</option>
+                <option value="STELEX">STELEX PRO, TUBE &amp; TRIBONOL (389 Kalem)</option>
+                <option value="Allen Bradley">Allen Bradley Parçaları</option>
+                <option value="Schneider">Schneider Parçaları</option>
+                <option value="Telemecanique">Telemecanique Parçaları</option>
+                <option value="Cıvata">Cıvatalar (AKB &amp; İnbus M3-M16)</option>
+                <option value="Somun">Somunlar (Standart &amp; Fiberli M3-M16)</option>
+                <option value="Pul">Pullar &amp; Rondelalar (Düz, Yaylı, Geniş)</option>
+                <option value="Akıllı Vida">Akıllı Vidalar (M3.5-M8)</option>
+                <option value="Otomatik Sigorta">Otomatik Sigortalar (Siemens &amp; Schneider 4A-63A)</option>
+                <option value="Kaçak Akım">Kaçak Akım Röleleri (30mA &amp; 300mA)</option>
+                <option value="Elektrik">Diğer Elektrik</option>
+                <option value="Mekanik">Diğer Mekanik</option>
+              </select>
+              <label class="search"><span data-icon="search"></span><input type="text" id="search-stok" onkeyup="renderStokTable()" placeholder="Kod / Ebat ara..."></label>
+            </div>
+
+            <!-- Malzeme çeşit özeti -->
+            <div id="stok-sinif-ozet" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-3"></div>
+            <div id="stok-alt-ozet" class="flex flex-wrap gap-1.5 mb-3 max-h-24 overflow-y-auto"></div>
+            <div class="table-wrap">
+              <table class="ios-table">
+                <thead>
+                  <tr>
+                    <th>Kod</th>
+                    <th>Parça Adı</th>
+                    <th class="text-center">Stok</th>
+                    <th class="text-center">Kritik</th>
+                    <th class="text-center">Durum</th>
+                    <th class="text-center">Düzelt</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-stok-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VARDİYA DEFTERİ -->
+        <section id="tab-vardiya" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <h1 class="large-title">Vardiya Defteri</h1>
+          <p class="subtitle">Vardiya · bakımcı · tarih seçin, işleri madde madde yazın</p>
+
+          <div class="form-cols">
+            <div>
+              <p class="group-label">Vardiya</p>
+              <div class="segment" id="vd-vardiya-btns">
+                <button type="button" data-v="11-7" onclick="setVdVardiya('11-7')" class="vd-v-btn on">11-7</button>
+                <button type="button" data-v="7-3" onclick="setVdVardiya('7-3')" class="vd-v-btn">7-3</button>
+                <button type="button" data-v="3-11" onclick="setVdVardiya('3-11')" class="vd-v-btn">3-11</button>
+              </div>
+              <div class="list">
+                <div class="field"><label for="vd-bakimci">Bakımcı</label><select id="vd-bakimci" onchange="loadVdDefter()"></select></div>
+                <div class="field"><label for="vd-tarih">Tarih</label><input type="date" id="vd-tarih" onchange="loadVdDefter()"></div>
+              </div>
+
+              <h2 class="section-title">Yapılacaklar / Yapılanlar <span id="vd-madde-count" class="count violet">0 madde</span></h2>
+              <div class="card pad">
+                <div id="vd-madde-list" class="vd-list">
+                  <p class="empty">Henüz madde yok. Aşağıdan ekleyin.</p>
+                </div>
+                <div class="add-row">
+                  <input type="text" id="vd-madde-input" placeholder="Yeni madde yazın..." onkeydown="if(event.key==='Enter'){event.preventDefault();addVdMadde();}">
+                  <button type="button" onclick="addVdMadde()" class="btn violet"><i class="fa-solid fa-plus"></i> Ekle</button>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="button" onclick="clearVdMaddeler()" class="btn tinted">Maddeleri Temizle</button>
+                <button type="button" onclick="saveVdDefter()" class="btn green grow-2"><i class="fa-solid fa-floppy-disk"></i> Kaydet</button>
+              </div>
+            </div>
+            <div>
+              <h2 class="section-title first">Son Kayıtlar</h2>
+              <div class="card pad">
+                <div id="vd-gecmis" class="vd-history">
+                  <p class="empty">Kayıt yok</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. RAPORLAR & YEDEK PARÇA ANALİZİ -->
+        <section id="tab-analiz" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <h1 class="large-title">Raporlar</h1>
+          <p class="subtitle"><b>Genel Bakım, Duruş &amp; Yedek Parça Raporları.</b> Hat duruşları, kritik parça, depo ve Safety Audit dökümü.</p>
+
+          <!-- Safety Audit Raporu -->
+          <h2 class="section-title">
+            <span><i class="fa-solid fa-shield-halved"></i> Safety Audit Kayıtları <span id="safety-audit-count" class="count orange">0</span></span>
+          </h2>
+          <div class="card pad">
+            <div class="card-head">
+              <p class="muted-sm">Audit formları listesi — Excel olarak indirilebilir</p>
+              <button type="button" onclick="exportSafetyAuditsExcel()" class="pill-btn orange"><i class="fa-solid fa-file-excel"></i><span>Safety Audit Excel</span></button>
+            </div>
+            <div id="safety-audit-list" class="scroll-box"></div>
+          </div>
+
+          <!-- Hat Duruş Grafiği + Tarih Aralığı -->
+          <h2 class="section-title">Arıza &amp; Duruş Analizi</h2>
+          <div class="card pad">
+            <p class="muted-sm">Tarih aralığı seçerek hat bazında ve aylık duruşları görün</p>
+            <div class="date-range">
+              <div class="list">
+                <div class="field"><label for="analiz-tarih-bas">Başlangıç</label><input type="date" id="analiz-tarih-bas" onchange="renderAnalizler()"></div>
+                <div class="field"><label for="analiz-tarih-bit">Bitiş</label><input type="date" id="analiz-tarih-bit" onchange="renderAnalizler()"></div>
+              </div>
+              <div class="chips">
+                <button type="button" onclick="setAnalizPreset('bu-ay')" class="chip">Bu Ay</button>
+                <button type="button" onclick="setAnalizPreset('son-3')" class="chip">Son 3 Ay</button>
+                <button type="button" onclick="setAnalizPreset('bu-yil')" class="chip">Bu Yıl</button>
+                <button type="button" onclick="setAnalizPreset('tumu')" class="chip">Tümü</button>
+              </div>
+            </div>
+
+            <div id="analiz-ozet" class="stats four inner">
+              <div class="stat"><b id="analiz-toplam-durus">0 dk</b><span>Toplam Duruş</span></div>
+              <div class="stat"><b id="analiz-toplam-kayit">0</b><span>Arıza Kaydı</span></div>
+              <div class="stat"><b id="analiz-acik" class="c-red">0</b><span>Açık</span></div>
+              <div class="stat"><b id="analiz-kapali" class="c-green">0</b><span>Kapalı</span></div>
+            </div>
+
+            <h3 class="sub-title">Hatlar Bazında Duruş (Dakika)</h3>
+            <div class="chart-box">
+              <canvas id="chart-durus"></canvas>
+            </div>
+
+            <h3 class="sub-title">Aylık Duruş Özeti</h3>
+            <div class="table-wrap">
+              <table class="ios-table">
+                <thead>
+                  <tr>
+                    <th>Ay</th>
+                    <th class="text-right">Kayıt</th>
+                    <th class="text-right">Toplam Duruş (dk)</th>
+                    <th class="text-right">Ort. Duruş (dk)</th>
+                  </tr>
+                </thead>
+                <tbody id="analiz-aylik-body">
+                  <tr><td colspan="4" class="p-3 text-center text-slate-400">Veri yok</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- YEDEK PARÇA DETAY RAPORU & EXCEL İNDİRME PANELİ -->
+          <h2 class="section-title">
+            <span><i class="fa-solid fa-boxes-packing"></i> Kritik Stok &amp; Emniyet Limiti Altındaki Malzemeler <span id="badge-kritik-count" class="count red">0 Kalem</span></span>
+          </h2>
+          <div class="card pad">
+            <div class="card-head">
+              <p class="muted-sm">Sipariş verilmesi veya acil tedarik edilmesi gereken malzemeler.</p>
+              <div class="toolbar">
+                <button type="button" onclick="exportKritikStokExcel()" class="pill-btn red"><i class="fa-solid fa-file-excel"></i><span>Kritik Stok Excel</span></button>
+                <button type="button" onclick="exportStockToExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Tüm Stok Excel</span></button>
+                <button type="button" onclick="exportArizalarExcel('all')" class="pill-btn indigo"><i class="fa-solid fa-file-excel"></i><span>Arızalar Excel</span></button>
+              </div>
+            </div>
+            <div class="table-wrap tall">
+              <table class="ios-table">
+                <thead>
+                  <tr>
+                    <th>Kod</th>
+                    <th>Parça Adı</th>
+                    <th>Sınıf</th>
+                    <th>Depo / Raf</th>
+                    <th class="text-center">Mevcut Stok</th>
+                    <th class="text-center">Kritik Emniyet</th>
+                    <th class="text-center">Durum</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-rapor-kritik-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. ARIZA FORMLARI YÖNETİMİ (AÇIK & KAPALI BÖLÜMÜ) -->
+        <section id="tab-ariza-formlari" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <div class="title-row">
+            <h1 class="large-title">Arıza Formları</h1>
+            <button type="button" onclick="switchTab('ariza')" class="btn small"><i class="fa-solid fa-plus"></i> <span>Yeni Arıza Aç</span></button>
+          </div>
+          <p class="subtitle"><b>Formlar &amp; Bildirimler (Ortak Senkron).</b> Operatör bildirimleri ve bakım arıza formları aynı listede; tüm cihazlarda senkron.</p>
+
+          <!-- 2 ANA BÖLÜM: AÇIK & KAPALI -->
+          <div class="segment big">
+            <button type="button" id="btn-tab-acik-arizalar" onclick="setArizaFormView('acik')" class="on">
+              <i class="fa-solid fa-triangle-exclamation c-red"></i> <span>Açık Arızalar</span> <span id="badge-tab-acik-count" class="count red">0</span>
+            </button>
+            <button type="button" id="btn-tab-kapali-arizalar" onclick="setArizaFormView('kapali')">
+              <i class="fa-solid fa-circle-check c-green"></i> <span>Kapalı</span> <span id="badge-tab-kapali-count" class="count gray">0</span>
+            </button>
+          </div>
+          <div class="segment">
+            <button type="button" id="btn-src-all" onclick="setFormSourceFilter('all')" class="on">Tümü</button>
+            <button type="button" id="btn-src-op" onclick="setFormSourceFilter('operator')">Operatör</button>
+            <button type="button" id="btn-src-bakim" onclick="setFormSourceFilter('bakim')">Bakım</button>
+          </div>
+
+          <!-- Arama, Hat Filtresi ve Excel -->
+          <div class="toolbar filters">
+            <select id="filter-ariza-hat" onchange="renderArizaFormlariList()" class="ios-select" aria-label="Hat filtresi">
+              <option value="">Tüm Hatlar</option>
+            </select>
+            <label class="search"><span data-icon="search"></span><input type="text" id="search-ariza-form" onkeyup="renderArizaFormlariList()" placeholder="No, makine, personel ara..."></label>
+            <button type="button" onclick="exportArizalarExcel(arizaFormCurrentView === 'acik' ? 'open' : 'closed')" class="pill-btn green" title="Görünen listeyi Excel indir"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
+            <button type="button" onclick="exportArizalarExcel('all')" class="pill-btn indigo" title="Tüm arızaları Excel indir"><i class="fa-solid fa-file-export"></i><span>Tümü</span></button>
+          </div>
+
+          <!-- ARIZA LİSTESİ ALANI -->
+          <div id="ariza-formlari-list-container" class="record-list"></div>
+        </section>
+
+        <!-- OPERATÖR BİLDİRİMLERİ LİSTESİ (eski sürümle uyumluluk için korunur; menüde ortak Formlar listesine yönlenir) -->
+        <section id="tab-operator-bildirimleri" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <div class="title-row">
+            <h1 class="large-title">Operatör Bildirimleri</h1>
+            <button type="button" onclick="exportArizalarExcel('operator')" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
+          </div>
+          <p class="subtitle">(ortak liste) Operatörlerin arıza ve öneri bildirimleri kronolojik listede</p>
+          <div class="segment">
+            <button type="button" id="btn-op-filter-all" onclick="setOperatorFilter('all')" class="on">Tümü</button>
+            <button type="button" id="btn-op-filter-ariza" onclick="setOperatorFilter('ariza')">Arıza Bildirimleri</button>
+            <button type="button" id="btn-op-filter-oneri" onclick="setOperatorFilter('oneri')">Öneri / İyileştirme</button>
+            <button type="button" id="btn-op-filter-acik" onclick="setOperatorFilter('acik')">Sadece Açık</button>
+          </div>
+          <h2 class="section-title"><span><i class="fa-solid fa-list"></i> Bildirim Listesi <span id="badge-operator-list-count" class="count gray">0</span></span></h2>
+          <div id="operator-bildirimleri-list" class="record-list"></div>
+        </section>
+
+        <!-- DAHA FAZLA (iPhone alt sekme menüsü) -->
+        <section id="tab-daha" class="tab-pane hidden">
+          <h1 class="large-title">Daha Fazla</h1>
+          <p class="subtitle">Tüm bölümler, görünüm ayarları ve oturum.</p>
+          <div class="list" id="more-list"></div>
+          <h2 class="section-title">Ayarlar</h2>
+          <div class="list">
+            <button type="button" class="row has-ico" data-action="prefs">
+              <span class="ico" style="background:#8e8e93"><span data-icon="sun-moon"></span></span>
+              <span class="grow">Görünüm ve Tema<small>Açık / koyu mod, mobil / masaüstü görünüm</small></span>
+              <span class="chev"><span data-icon="chevron-right"></span></span>
+            </button>
+            <button type="button" class="row has-ico" onclick="exportFullReportExcel()">
+              <span class="ico" style="background:#1d6f42"><i class="fa-solid fa-file-excel"></i></span>
+              <span class="grow">Tam Raporu Excel İndir<small>Stok + Arızalar</small></span>
+              <span class="chev"><i class="fa-solid fa-download"></i></span>
+            </button>
+            <button type="button" class="row has-ico" onclick="logout()">
+              <span class="ico" style="background:#ff3b30"><span data-icon="log-out"></span></span>
+              <span class="grow c-red">Çıkış Yap<small>Ana giriş ekranına dön</small></span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- iPhone: alt sekme çubuğu -->
+    <nav class="tabbar" id="tabbar" aria-label="Sekmeler"></nav>
+  </div>
+
+  <!-- AÇIK ARIZAYI KAPATMA & MÜDAHALE TAMAMLAMA (alt sayfa) -->
+  <div id="modal-ariza-kapat" class="portal-modal hidden">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="kapat-title">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-head">
+        <div>
+          <strong id="kapat-title"><i class="fa-solid fa-wrench"></i> Arıza Müdahalesini Tamamla &amp; Kapat</strong>
+          <p class="sheet-sub" id="modal-kapat-subtitle">Arıza No: -</p>
+        </div>
+        <button type="button" onclick="closeArizaKapatModal()" class="icon-btn" aria-label="Kapat"><span data-icon="x"></span></button>
+      </div>
+
+      <form id="form-ariza-kapat" onsubmit="handleArizaKapatSubmit(event)" class="form">
+        <input type="hidden" id="kapat-ariza-id" value="">
+
+        <div class="list">
+          <div class="row"><span class="grow">Hat / Makine</span><b id="kapat-info-hatmakine" class="val">-</b></div>
+          <div class="row"><span class="grow">Bildiren</span><b id="kapat-info-bildiren" class="val">-</b></div>
+          <div class="row col"><span class="grow">Bildirim / Tanım</span><p id="kapat-info-tanim" class="quote">-</p></div>
+        </div>
+
+        <div class="list mt">
+          <div class="field"><label for="kapat-bakimci">Müdahale Eden Bakımcı *</label><input type="text" id="kapat-bakimci" required class="readonly-strong"></div>
+          <div class="field"><label for="kapat-sinif">Arıza Sınıfı *</label>
+            <select id="kapat-sinif" required>
+              <option value="Mekanik">Mekanik</option>
+              <option value="Elektrik">Elektrik</option>
+              <option value="Pnömatik">Pnömatik</option>
+              <option value="Hidrolik">Hidrolik</option>
+              <option value="Otomasyon">Otomasyon &amp; PLC</option>
+              <option value="Doğalgaz &amp; Buhar">Doğalgaz &amp; Buhar</option>
+              <option value="Genel / Tesis">Genel / Tesis</option>
+            </select></div>
+          <div class="field"><label for="kapat-bitis">Bitiş Zamanı *</label><input type="datetime-local" id="kapat-bitis" required onchange="calculateKapatDowntime()"></div>
+        </div>
+
+        <p class="group-label">Hat Duruşu Var mı?</p>
+        <div class="seg-radio">
+          <label><input type="radio" name="kapat-durus-var" value="hayir" checked onchange="toggleKapatDurus()"><span>Yok</span></label>
+          <label><input type="radio" name="kapat-durus-var" value="evet" onchange="toggleKapatDurus()"><span>Var</span></label>
+        </div>
+        <div id="kapat-durus-input-wrap" class="list mt hidden">
+          <div class="field"><label for="kapat-durus">Duruş (dk) — elle</label><input type="number" id="kapat-durus" min="0" placeholder="0" class="num-strong"></div>
+        </div>
+
+        <!-- Yedek Parça Kullanımı -->
+        <p class="group-label">Kullanılan Yedek Parça (Depo Stokundan Düşer)</p>
+        <div class="list">
+          <div class="field stack"><select id="kapat-parca" aria-label="Kullanılan Yedek Parça"></select></div>
+          <div class="field"><label for="kapat-miktar">Kullanılan Adet:</label><input type="number" id="kapat-miktar" min="1" value="1" class="num-strong"></div>
+        </div>
+
+        <div class="list mt">
+          <div class="field area"><label for="kapat-neden">Kök Neden Analizi &amp; Yapılan İşlem *</label>
+            <textarea id="kapat-neden" rows="3" required placeholder="Arıza kök nedeni ve bakımcının yaptığı işlem detayı..."></textarea></div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" onclick="closeArizaKapatModal()" class="btn tinted">Vazgeç</button>
+          <button type="submit" class="btn green grow-2"><i class="fa-solid fa-check-double"></i> <span>Arızayı Kapat &amp; 3 Yöneticiye Mail İlet</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAKİNE DETAY (alt sayfa) -->
+  <div id="modal-makine-detay" class="portal-modal hidden">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-makine-ad">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-head">
+        <div>
+          <strong id="modal-makine-ad">Makine</strong>
+          <p class="sheet-sub" id="modal-makine-hat">Hat</p>
+        </div>
+        <button type="button" onclick="closeMachineModal()" class="icon-btn" aria-label="Kapat"><span data-icon="x"></span></button>
+      </div>
+      <div class="stats three inner">
+        <div class="card stat"><b id="modal-stat-ariza">0</b><span>Arıza</span></div>
+        <div class="card stat"><b id="modal-stat-durus" class="c-red">0 dk</b><span>Duruş</span></div>
+        <div class="card stat"><b id="modal-stat-parca" class="c-green">0 ad.</b><span>Parça</span></div>
+      </div>
+      <p class="group-label">Değişen Yedek Parçalar</p>
+      <div class="card pad"><div id="modal-parcalar-list" class="mini-list"></div></div>
+      <p class="group-label">Geçmiş Arızalar &amp; Kök Nedenler</p>
+      <div class="card pad"><div id="modal-arizalar-list" class="mini-list"></div></div>
+      <div class="btn-row">
+        <button type="button" onclick="closeMachineModal()" class="btn tinted">Kapat</button>
+        <button type="button" onclick="quickAddArizaFromModal()" class="btn grow-2"><i class="fa-solid fa-plus"></i> Bu Makineye Arıza Aç</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tema alt sayfası (görünüm / tema seçimi) -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" id="sheet">
+      <div class="sheet-grabber"></div>
+      <div class="sheet-head">
+        <strong id="sheetTitle"></strong>
+        <button type="button" class="icon-btn" id="sheetClose" aria-label="Kapat"><span data-icon="x"></span></button>
+      </div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- iOS uyarı penceresi -->
+  <div class="alert-backdrop" id="alertBackdrop" hidden>
+    <div class="ios-alert" role="alertdialog" aria-modal="true" aria-labelledby="alertText">
+      <p id="alertText"></p>
+      <button type="button" id="alertOk">Tamam</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/vendor/chart.umd.min.js"></script>
+  <script src="js/vendor/xlsx.full.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/portal.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

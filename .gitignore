@@ -1,0 +1,4 @@
+node_modules/
+*.png.tmp
+onizleme-*.html
+*.json.bak
