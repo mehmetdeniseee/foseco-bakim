@@ -280,9 +280,10 @@
               <span class="grow">Raporlar &amp; Duruş Analizleri</span>
               <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
-            <button type="button" onclick="openOneriForm()" class="row has-ico">
+            <button type="button" onclick="switchTab('oneriler')" class="row has-ico">
               <span class="ico" style="background:#ffcc00;color:#1c1c1e"><i class="fa-solid fa-lightbulb"></i></span>
               <span class="grow">Fabrika İçin Öneriler</span>
+              <span id="badge-menu-oneri" class="count orange">0</span>
               <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
             <button type="button" onclick="exportFullReportExcel()" class="row has-ico">
@@ -669,6 +670,22 @@
           </div>
           <h2 class="section-title"><span><i class="fa-solid fa-list"></i> Bildirim Listesi <span id="badge-operator-list-count" class="count gray">0</span></span></h2>
           <div id="operator-bildirimleri-list" class="record-list"></div>
+        </section>
+
+        <!-- FABRİKA İÇİN ÖNERİLER (kayıtlar) -->
+        <section id="tab-oneriler" class="tab-pane hidden">
+          <button type="button" onclick="goHome()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Ana Sayfa</button>
+          <div class="title-row">
+            <h1 class="large-title">Fabrika Önerileri</h1>
+            <button type="button" onclick="openOneriForm()" class="btn small"><i class="fa-solid fa-plus"></i> <span>Yeni Öneri</span></button>
+          </div>
+          <p class="subtitle">"Fabrika İçin Öneriler" formundan gelen tüm öneriler. Mail veya WhatsApp ile gönderilenler burada saklanır; tüm cihazlarda senkron.</p>
+          <div class="toolbar filters">
+            <label class="search"><span data-icon="search"></span><input type="text" id="search-oneri" oninput="renderFabrikaOnerileri()" placeholder="Ad, öneri veya no ara..."></label>
+            <button type="button" onclick="exportFabrikaOnerileriExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
+          </div>
+          <h2 class="section-title"><span><i class="fa-solid fa-list"></i> Öneri Listesi <span id="oneri-count" class="count orange">0</span></span></h2>
+          <div id="oneri-list" class="record-list"></div>
         </section>
 
         <!-- DAHA FAZLA (iPhone alt sekme menüsü) -->

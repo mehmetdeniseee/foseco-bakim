@@ -325,6 +325,8 @@ function switchTab(tabKey) {
         } else if (tabKey === "analiz") {
             try { renderAnalizler(); } catch (e) { console.warn(e); }
             try { renderSafetyAuditList(); } catch (e) { console.warn(e); }
+        } else if (tabKey === "oneriler") {
+            try { renderFabrikaOnerileri(); } catch (e) { console.warn(e); }
         } else if (tabKey === "ariza-formlari") {
             try { renderArizaFormlariList(); } catch (e) { console.warn(e); }
         } else if (tabKey === "operator-bildirimleri") {
@@ -2375,6 +2377,7 @@ function applyRemoteData(data, reason) {
         try { renderDashboardKPIs(); } catch (e) {}
         try { if (typeof renderOperatorBildirimleri === "function") renderOperatorBildirimleri(); } catch (e) {}
         try { if (typeof renderArizaFormlariList === "function") renderArizaFormlariList(); } catch (e) {}
+        try { renderFabrikaOnerileri(); } catch (e) {}
     }
     return changed;
 }
@@ -2531,8 +2534,9 @@ function startAutoSync() {
 function renderSafetyAuditList() {
     const box = document.getElementById("safety-audit-list");
     const cnt = document.getElementById("safety-audit-count");
-    const list = (safetyAudits || []).slice().reverse();
-    if (cnt) cnt.innerText = String((safetyAudits || []).length);
+    const sadeceAudit = (safetyAudits || []).filter(function (x) { return !isFabrikaOneri(x); });
+    const list = sadeceAudit.slice().reverse();
+    if (cnt) cnt.innerText = String(sadeceAudit.length);
     if (!box) return;
     if (!list.length) {
         box.innerHTML = '<p class="text-slate-500 text-[11px] p-2">Henüz Safety Audit kaydı yok.</p>';
@@ -2554,7 +2558,7 @@ function renderSafetyAuditList() {
 }
 
 function exportSafetyAuditsExcel() {
-    const list = safetyAudits || [];
+    const list = (safetyAudits || []).filter(function (x) { return !isFabrikaOneri(x); });
     if (!list.length) {
         alert("İndirilecek Safety Audit kaydı yok.");
         return;
@@ -2785,6 +2789,70 @@ function openVdKayit(tarih, vardiya, bakimci) {
 const ONERI_MAIL_TO = "mehmet.deniz@vesuvius.com";
 const ONERI_MAIL_CC = ["hasan.atli@vesuvius.com", "hasan.yanardag@vesuvius.com", "alperen.yuce@vesuvius.com", "beytullah.kacar@vesuvius.com"];
 let oneriFromApp = false;
+let sonOneriKaydi = null; // aynı öneri hem mail hem WhatsApp ile gönderilirse tek kayıt olsun
+
+// Öneriler ortak veritabanında Safety Audit kayıtlarıyla aynı yerde, ayrı türle saklanır
+// (sunucudaki sync.php yalnızca bilinen veri gruplarını tutar).
+function isFabrikaOneri(x) { return !!(x && x.kayitTuru === "fabrika-oneri"); }
+function fabrikaOnerileri() {
+    return (safetyAudits || []).filter(isFabrikaOneri).sort(function (a, b) { return String(b.tarih || "").localeCompare(String(a.tarih || "")) || String(b.id || "").localeCompare(String(a.id || "")); });
+}
+
+function _oneriKaydet(o, kanal) {
+    let k = (safetyAudits || []).find(function (x) { return x && x.id === o.id; });
+    if (!k) {
+        k = { id: o.id, kayitTuru: "fabrika-oneri", tarih: o.tarih, ad: o.ad, oneri: o.metin, kanal: [], durum: "Yeni",
+              kaydeden: currentUser ? (currentUser.fullname || currentUser.username) : "" };
+        safetyAudits.push(k);
+    }
+    if (!Array.isArray(k.kanal)) k.kanal = [];
+    if (k.kanal.indexOf(kanal) < 0) k.kanal.push(kanal);
+    sonOneriKaydi = { id: o.id, ad: o.ad, metin: o.metin };
+    saveState();
+    try { syncPush(true); } catch (e) {}
+    try { renderFabrikaOnerileri(); } catch (e) {}
+}
+
+function _esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+function renderFabrikaOnerileri() {
+    const box = document.getElementById("oneri-list");
+    const all = fabrikaOnerileri();
+    const badge = document.getElementById("badge-menu-oneri");
+    if (badge) badge.innerText = String(all.length);
+    const cnt = document.getElementById("oneri-count");
+    if (!box) return;
+    const q = ((document.getElementById("search-oneri") || {}).value || "").toLocaleLowerCase("tr-TR").trim();
+    const list = q ? all.filter(function (k) { return (k.id + " " + k.ad + " " + k.oneri).toLocaleLowerCase("tr-TR").indexOf(q) >= 0; }) : all;
+    if (cnt) cnt.innerText = String(list.length);
+    if (!list.length) {
+        box.innerHTML = '<div class="card p-8 text-center"><p class="empty">' + (all.length ? "Aramaya uyan öneri yok." : "Henüz öneri yok.") + '</p></div>';
+        return;
+    }
+    box.innerHTML = list.map(function (k) {
+        const kanal = (k.kanal || []).map(function (c) { return c === "mail" ? "E-posta" : c === "whatsapp" ? "WhatsApp" : c; }).join(" + ");
+        return '<div class="card oneri-card">' +
+            '<div class="oneri-top"><span class="oneri-id">' + _esc(k.id) + '</span><span class="oneri-date">' + _esc(String(k.tarih || "").replace("T", " ")) + '</span></div>' +
+            '<div class="oneri-name"><i class="fa-solid fa-user-pen"></i> ' + _esc(k.ad) + '</div>' +
+            '<p class="oneri-text">' + _esc(k.oneri) + '</p>' +
+            (kanal ? '<div class="oneri-meta">Gönderim: ' + _esc(kanal) + '</div>' : '') +
+            '</div>';
+    }).join("");
+}
+
+function exportFabrikaOnerileriExcel() {
+    const list = fabrikaOnerileri();
+    if (!list.length) { alert("İndirilecek öneri yok."); return; }
+    const rows = list.map(function (k) {
+        return { "Öneri No": k.id, "Tarih": String(k.tarih || "").replace("T", " "), "Ad Soyad": k.ad || "", "Öneri": k.oneri || "",
+                 "Gönderim": (k.kanal || []).join(", "), "Durum": k.durum || "" };
+    });
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws["!cols"] = [{ wch: 18 }, { wch: 17 }, { wch: 22 }, { wch: 80 }, { wch: 16 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, ws, "Fabrika Önerileri");
+    _xlsxDownload(wb, "FOSECO_Fabrika_Onerileri_" + _dateStamp() + ".xlsx");
+}
 
 function openOneriForm() {
     // Bakımcı ana menüsünden açıldığında giriş ekranının üzerinde gösterilir
@@ -2813,11 +2881,13 @@ function _oneriBilgi() {
     const now = new Date();
     const pad = n => String(n).padStart(2, "0");
     const tarih = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
-    const id = "ONR-FB-" + Date.now().toString(36).toUpperCase();
+    // Aynı öneri (mail başarısız olup WhatsApp ile tekrar gönderilirse) tek kayıt olarak kalsın
+    const id = (sonOneriKaydi && sonOneriKaydi.ad === ad && sonOneriKaydi.metin === metin) ? sonOneriKaydi.id : ("ONR-FB-" + Date.now().toString(36).toUpperCase());
     return { ad, metin, tarih, id };
 }
 
 function _oneriSifirla() {
+    sonOneriKaydi = null;
     const f = document.getElementById("auth-form-oneri");
     if (f) f.reset();
     closeOneriForm();
@@ -2830,6 +2900,7 @@ async function handleOneriMail(e) {
     const btn = document.querySelector('#auth-form-oneri button[type="submit"]');
     const eski = btn ? btn.innerHTML : "";
     if (btn) { btn.disabled = true; btn.innerHTML = "Gönderiliyor…"; }
+    _oneriKaydet(o, "mail");
     const subject = "[FOSECO FABRİKA ÖNERİSİ] " + o.id + " - " + o.ad;
     const body =
 `FOSECO FABRİKA İÇİN ÖNERİ
@@ -2859,6 +2930,7 @@ Bu öneri Foseco Bakım Portalı "Fabrika İçin Öneriler" formundan gönderilm
 function handleOneriWhatsApp() {
     const o = _oneriBilgi();
     if (!o) return;
+    _oneriKaydet(o, "whatsapp");
     const text = "*FOSECO – Fabrika İçin Öneri*\n\n" +
         "Öneri No: " + o.id + "\n" +
         "Ad Soyad: " + o.ad + "\n" +
@@ -2869,4 +2941,5 @@ function handleOneriWhatsApp() {
     _oneriSifirla();
 }
 
+window.addEventListener("load", function () { try { renderFabrikaOnerileri(); } catch (e) {} });
 window.onload = function() { populateOperatorHats(); initApp(); startAutoSync(); };

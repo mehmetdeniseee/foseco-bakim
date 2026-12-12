@@ -16,6 +16,7 @@
     { id: "malzeme", title: "Malzeme Girişi", tab: "Malzeme", icon: "package-plus", color: "#00c7be", more: true },
     { id: "vardiya", title: "Vardiya Defteri", tab: "Vardiya", icon: "book-open", color: "#af52de", more: true },
     { id: "analiz", title: "Raporlar & Analiz", tab: "Raporlar", icon: "chart-column", color: "#007aff", more: true },
+    { id: "oneriler", title: "Fabrika Önerileri", tab: "Öneriler", icon: "lightbulb", color: "#ffcc00", more: true, badge: "badge-menu-oneri" },
     { id: "operator-bildirimleri", title: "Operatör Bildirimleri", tab: "Operatör", icon: "user-pen", color: "#30b0c7", more: true, badge: "badge-menu-operator" },
     { id: "daha", title: "Daha Fazla", tab: "Daha Fazla", icon: "ellipsis", color: "#8e8e93", hidden: true },
   ];
@@ -169,7 +170,7 @@
       el.hidden = !v || v === "0";
     });
   }
-  ["badge-menu-acik-ariza", "badge-menu-operator"].forEach((id) => {
+  ["badge-menu-acik-ariza", "badge-menu-operator", "badge-menu-oneri"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) new MutationObserver(mirrorBadges).observe(el, { childList: true, characterData: true, subtree: true });
   });

@@ -1006,3 +1006,11 @@ body { font-size: 15px; }
 .btn-col { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .btn-col .btn.block { margin: 0; }
 .btn.wa { background: #25d366; color: #fff; }
+
+/* Fabrika önerileri listesi */
+.oneri-card { padding: 14px 16px; }
+.oneri-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-2); }
+.oneri-id { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: var(--text); }
+.oneri-name { margin-top: 6px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.oneri-text { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; }
+.oneri-meta { margin-top: 8px; font-size: 12px; color: var(--text-2); }
