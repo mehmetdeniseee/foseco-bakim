@@ -943,3 +943,60 @@ body.logged-in .auth.hidden { display: none !important; }
 :root[data-theme="dark"] body { background: #120c00; }
 .ios-alert button.wa { color: #fff; background: #25d366; border-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .ios-alert button.wa[hidden] { display: none; }
+
+/* ===== Yazı boyutları: bir kademe küçük =====
+   Not: form kutularındaki yazı 16px kalır (iPhone 16px altında dokununca sayfayı yakınlaştırır). */
+body { font-size: 15px; }
+.large-title { font-size: 28px; }
+.subtitle { font-size: 14px; margin-bottom: 16px; }
+.section-title { font-size: 19px; margin: 22px 0 8px; }
+.group-label { font-size: 12px; }
+.row { min-height: 44px; padding: 9px 14px; font-size: 15px; }
+.row .grow small, .row .val { font-size: 12.5px; }
+.list.menu .row .grow small { font-size: 11px; }
+.field { min-height: 44px; padding: 0 14px; }
+.field label { font-size: 14px; padding: 10px 0; }
+.field label small { font-size: 11px; }
+.btn { font-size: 15px; padding: 11px 16px; }
+.btn.block { padding: 13px; }
+.btn.small { font-size: 14px; padding: 8px 13px; }
+.pill-btn { font-size: 12.5px; padding: 7px 12px; }
+.back-link { font-size: 15px; }
+.home-tag { font-size: 11.5px; }
+.stat b { font-size: 24px; }
+.stat span { font-size: 11.5px; }
+.stats.inner .stat b { font-size: 19px; }
+.hero h2 { font-size: 22px; }
+.hero p { font-size: 14px; }
+.hero .btn { font-size: 14px; padding: 10px 14px; }
+.hero .pill { font-size: 10.5px; }
+.auth-choice strong { font-size: 15px; }
+.auth-choice small { font-size: 12px; }
+.form-head h2 { font-size: 19px; }
+.segment button { font-size: 13px; }
+.segment.big button { font-size: 14px; }
+.seg-radio span { font-size: 13px; }
+.seg-radio.three span { font-size: 12px; }
+.ios-select { font-size: 14px; }
+.chip { font-size: 13px; }
+.sheet-head strong { font-size: 17px; }
+.sub-title { font-size: 14px; }
+.ios-table { font-size: 12px; }
+.note-card { font-size: 13px; }
+.selected-hat h3 { font-size: 18px; }
+.hat-grid > button span.block { font-size: 14px; }
+.machine-grid h4 { font-size: 13px !important; }
+.ios-alert p { font-size: 14px; }
+.ios-alert button { font-size: 16px; }
+.pref-row > span { font-size: 14px; }
+@media (min-width: 768px) {
+  :where(:root:not([data-view="mobile"])) .large-title { font-size: 32px; }
+  :where(:root:not([data-view="mobile"])) .stat b { font-size: 28px; }
+  :where(:root:not([data-view="mobile"])) .stats.inner .stat b { font-size: 21px; }
+  :where(:root:not([data-view="mobile"])) .side-item { font-size: 15px; padding: 9px 12px; }
+  :where(:root:not([data-view="mobile"])) .side-item .ico { width: 28px; height: 28px; font-size: 16px; }
+  :where(:root:not([data-view="mobile"])) .brand strong { font-size: 18px; }
+  :where(:root:not([data-view="mobile"])) .brand small { font-size: 12px; }
+  :where(:root:not([data-view="mobile"])) .quick button { font-size: 13px; }
+  :where(:root:not([data-view="mobile"])) .side-call { font-size: 15px; }
+}
