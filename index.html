@@ -86,8 +86,8 @@
             <textarea id="op-aciklama" rows="3" required placeholder="Açıklamanızı buraya yazınız..."></textarea></div>
         </div>
         <div class="list mt">
-          <div class="field file"><label for="op-gorsel">Fotoğraf / Resim <small>(isteğe bağlı, max 3)</small></label>
-            <input type="file" id="op-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('op-gorsel','op-gorsel-preview')">
+          <div class="field file"><label for="op-gorsel">Fotoğraf / Resim <small>(isteğe bağlı · en fazla 3 resim · her biri max 1 MB, büyükse otomatik sıkıştırılır)</small></label>
+            <input type="file" id="op-gorsel" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/*" capture="environment" multiple onchange="previewFormImages('op-gorsel','op-gorsel-preview')">
             <div id="op-gorsel-preview" class="thumbs"></div></div>
         </div>
         <div class="btn-row">
@@ -116,8 +116,8 @@
           <div class="field area"><label for="sf-oneri">7. Önerileri</label><textarea id="sf-oneri" rows="3" placeholder="Öneri ve iyileştirme önerileri..."></textarea></div>
         </div>
         <div class="list mt">
-          <div class="field file"><label for="sf-gorsel">8. Resim Ekleme <small>(isteğe bağlı, max 3)</small></label>
-            <input type="file" id="sf-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('sf-gorsel','sf-gorsel-preview')">
+          <div class="field file"><label for="sf-gorsel">8. Resim Ekleme <small>(isteğe bağlı · en fazla 3 resim · her biri max 1 MB, büyükse otomatik sıkıştırılır)</small></label>
+            <input type="file" id="sf-gorsel" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/*" capture="environment" multiple onchange="previewFormImages('sf-gorsel','sf-gorsel-preview')">
             <div id="sf-gorsel-preview" class="thumbs"></div></div>
         </div>
         <div class="btn-row">
@@ -348,8 +348,8 @@
                   <div class="field area"><label for="arz-neden">Kök Neden Analizi &amp; Müdahale *</label><textarea id="arz-neden" rows="2" required placeholder="Yapılan işlem ve kök neden..."></textarea></div>
                 </div>
                 <div class="list mt">
-                  <div class="field file"><label for="arz-gorsel">Fotoğraf / Resim <small>(isteğe bağlı, max 3)</small></label>
-                    <input type="file" id="arz-gorsel" accept="image/*" capture="environment" multiple onchange="previewFormImages('arz-gorsel','arz-gorsel-preview')">
+                  <div class="field file"><label for="arz-gorsel">Fotoğraf / Resim <small>(isteğe bağlı · en fazla 3 resim · her biri max 1 MB, büyükse otomatik sıkıştırılır)</small></label>
+                    <input type="file" id="arz-gorsel" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/*" capture="environment" multiple onchange="previewFormImages('arz-gorsel','arz-gorsel-preview')">
                     <div id="arz-gorsel-preview" class="thumbs"></div></div>
                 </div>
               </div>

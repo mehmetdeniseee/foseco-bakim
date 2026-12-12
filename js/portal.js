@@ -1861,58 +1861,93 @@ function populateOperatorHats() {
 // ==========================================
 // RESİM EKLEME (sıkıştır + önizleme + senkron)
 // ==========================================
+// Fotoğraf kuralları: yalnızca resim dosyası, en fazla 3 adet, her biri en fazla 1 MB (büyükse otomatik sıkıştırılır)
+const GORSEL_MAX_ADET = 3;
+const GORSEL_MAX_BAYT = 1024 * 1024;
+// Sıkıştırma hedefi: 3 resim e-postanın ~2,5 MB sınırına birlikte sığsın diye her biri ~500 KB
+const GORSEL_HEDEF_BAYT = 500 * 1024;
+function _isImageFile(f) {
+    if (!f) return false;
+    if (f.type && f.type.indexOf("image/") === 0) return true;
+    return /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(f.name || "");
+}
+function _boyutYaz(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; }
+function _dataUrlBayt(d) { const i = d.indexOf(","); return Math.floor((d.length - i - 1) * 3 / 4); }
+
 function previewFormImages(inputId, previewId) {
     const input = document.getElementById(inputId);
     const box = document.getElementById(previewId);
     if (!input || !box) return;
     box.innerHTML = "";
-    const files = Array.from(input.files || []).slice(0, 3);
+    const all = Array.from(input.files || []);
+    const reddedilen = all.filter(function (f) { return !_isImageFile(f); });
+    let files = all.filter(_isImageFile);
+    const fazla = files.length > GORSEL_MAX_ADET;
+    files = files.slice(0, GORSEL_MAX_ADET);
+    // Seçimi yalnızca geçerli resimlerle sınırla
+    if (reddedilen.length || fazla) {
+        try {
+            const dt = new DataTransfer();
+            files.forEach(function (f) { dt.items.add(f); });
+            input.files = dt.files;
+        } catch (e) { if (!files.length) input.value = ""; }
+    }
     files.forEach(function (f) {
         const url = URL.createObjectURL(f);
-        box.innerHTML += '<img src="' + url + '" class="h-16 w-16 object-cover rounded-lg border border-slate-200 shadow-sm" alt="önizleme">';
+        const buyuk = f.size > GORSEL_MAX_BAYT;
+        box.innerHTML += '<div class="relative">' +
+            '<img src="' + url + '" class="h-16 w-16 object-cover rounded-lg border border-slate-200 shadow-sm" alt="önizleme">' +
+            '<span class="absolute bottom-0.5 left-0.5 right-0.5 text-center text-[9px] font-bold rounded px-1 ' +
+            (buyuk ? 'bg-amber-500 text-white' : 'bg-black/60 text-white') + '">' +
+            _boyutYaz(f.size) + (buyuk ? ' → ≤1 MB' : '') + '</span></div>';
     });
-    if ((input.files || []).length > 3) {
-        alert("En fazla 3 resim eklenebilir. İlk 3 kullanılacak.");
-    }
+    const uyari = [];
+    if (reddedilen.length) uyari.push("Yalnızca resim dosyası eklenebilir. Eklenmeyen: " + reddedilen.map(function (f) { return f.name; }).join(", "));
+    if (fazla) uyari.push("En fazla " + GORSEL_MAX_ADET + " resim eklenebilir. İlk " + GORSEL_MAX_ADET + " kullanılacak.");
+    if (files.some(function (f) { return f.size > GORSEL_MAX_BAYT; })) uyari.push("1 MB'tan büyük resimler gönderilirken otomatik sıkıştırılacak.");
+    if (reddedilen.length || fazla) alert(uyari.join("\n\n"));
+}
+
+function _canvasJpeg(img, w, h, q) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); // saydam PNG arka planı beyaz olsun
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", q);
 }
 
 function compressImageFile(file, maxW, quality) {
     var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    maxW = maxW || (isIOS ? 720 : 960);
-    quality = quality || (isIOS ? 0.6 : 0.72);
+    maxW = maxW || (isIOS ? 1280 : 1600);
+    quality = quality || 0.8;
     return new Promise(function (resolve) {
-        if (!file || !file.type || file.type.indexOf("image/") !== 0) {
-            resolve(null);
-            return;
-        }
+        if (!_isImageFile(file)) { resolve(null); return; }
         const reader = new FileReader();
         reader.onload = function () {
             const img = new Image();
             img.onload = function () {
                 let w = img.width, h = img.height;
-                if (w > maxW) {
-                    h = Math.round(h * (maxW / w));
-                    w = maxW;
-                }
-                const canvas = document.createElement("canvas");
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, w, h);
-                let dataUrl;
+                const oran = Math.min(1, maxW / Math.max(w, h));
+                w = Math.max(1, Math.round(w * oran)); h = Math.max(1, Math.round(h * oran));
+                let dataUrl = null;
                 try {
-                    dataUrl = canvas.toDataURL("image/jpeg", quality);
-                } catch (e) {
-                    dataUrl = reader.result;
-                }
-                // ~450KB üstü daha düşük kalite dene
-                if (dataUrl.length > 450000) {
-                    try { dataUrl = canvas.toDataURL("image/jpeg", 0.55); } catch (e2) {}
-                }
+                    // 1 MB altına inene kadar önce kaliteyi, sonra boyutu düşür
+                    const kaliteler = [quality, 0.7, 0.6, 0.5, 0.4];
+                    for (let tur = 0; tur < 8 && !dataUrl; tur++) {
+                        for (let k = 0; k < kaliteler.length; k++) {
+                            const d = _canvasJpeg(img, w, h, kaliteler[k]);
+                            if (_dataUrlBayt(d) <= GORSEL_HEDEF_BAYT) { dataUrl = d; break; }
+                        }
+                        w = Math.max(1, Math.round(w * 0.75)); h = Math.max(1, Math.round(h * 0.75));
+                    }
+                } catch (e) { dataUrl = null; }
+                if (!dataUrl) { resolve(null); return; }
                 resolve({
-                    ad: file.name || "foto.jpg",
+                    ad: String(file.name || "foto").replace(/\.[^.]+$/, "") + ".jpg",
                     tip: "image/jpeg",
                     data: dataUrl,
+                    boyut: _dataUrlBayt(dataUrl),
                     ts: new Date().toISOString()
                 });
             };
@@ -1927,11 +1962,15 @@ function compressImageFile(file, maxW, quality) {
 async function collectFormImages(inputId) {
     const input = document.getElementById(inputId);
     if (!input || !input.files || input.files.length === 0) return [];
-    const files = Array.from(input.files).slice(0, 3);
-    const out = [];
+    const files = Array.from(input.files).filter(_isImageFile).slice(0, GORSEL_MAX_ADET);
+    const out = [], hatali = [];
     for (let i = 0; i < files.length; i++) {
         const c = await compressImageFile(files[i]);
-        if (c && c.data) out.push(c);
+        if (c && c.data) out.push(c); else hatali.push(files[i].name);
+    }
+    if (hatali.length) {
+        alert("Şu resimler açılamadı ve eklenmedi: " + hatali.join(", ") +
+            "\n\n(Telefon ayarında fotoğraf biçimini \"En Uyumlu / JPEG\" yapabilir veya ekran görüntüsü ekleyebilirsiniz.)");
     }
     return out;
 }
