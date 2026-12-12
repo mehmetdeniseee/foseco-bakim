@@ -1014,3 +1014,15 @@ body { font-size: 15px; }
 .oneri-name { margin-top: 6px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .oneri-text { margin: 6px 0 0; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; }
 .oneri-meta { margin-top: 8px; font-size: 12px; color: var(--text-2); }
+
+/* Öneri alıcı seçimi */
+.alici-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.alici { display: flex; cursor: pointer; margin: 0; }
+.alici input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.alici span { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 46px; padding: 8px 6px; border-radius: 12px;
+  font-size: 13.5px; font-weight: 600; line-height: 1.2; background: var(--glass); color: var(--text); box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); transition: background .15s, color .15s; }
+.alici input:checked + span { background: var(--blue); color: #fff; }
+.alici input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (min-width: 768px) { :where(:root:not([data-view="mobile"])) .alici-grid { grid-template-columns: repeat(3, 1fr); } }
+.oneri-to { font-weight: 600; font-size: 13px; color: var(--blue); }

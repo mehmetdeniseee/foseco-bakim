@@ -9,6 +9,19 @@ const API_BASE = "https://denise.fra1.mystaging.site/";
 // WhatsApp ile gönderme: kayıt sonrası onay penceresinde "WhatsApp ile Gönder" düğmesi çıkar.
 // Numara boşsa WhatsApp kişi/grup seçme ekranı açılır. Numara girilirse (ülke koduyla, örn. "905xxxxxxxxx") doğrudan o kişiye gider.
 const WHATSAPP_NUMBER = "";
+
+// "Fabrika İçin Öneriler" formundaki alıcılar. Her birinin e-posta ve telefonunu yazın.
+//   mail: e-posta adresi (öneri bu adrese gider)
+//   tel : WhatsApp numarası, ülke koduyla, boşluksuz (örn. "905321234567")
+// Boş bırakılan alanda: mail varsayılan yönetici listesine gider, WhatsApp kişi/grup seçme ekranı açılır.
+const ONERI_ALICILARI = [
+    { id: "ik",      ad: "İnsan Kaynakları",  mail: "", tel: "" },
+    { id: "fabrika", ad: "Fabrika Müdürü",    mail: "", tel: "" },
+    { id: "bakim",   ad: "Bakım Müdürü",      mail: "", tel: "" },
+    { id: "isg",     ad: "İSG Müdürü",        mail: "", tel: "" },
+    { id: "uretim",  ad: "Üretim Mühendisi",  mail: "", tel: "" },
+    { id: "kalite",  ad: "Kalite Mühendisi",  mail: "", tel: "" }
+];
 const USERS = [
     { username: "ADEM", password: "123456", fullname: "Adem Usta", role: "Bakımcı" },
     { username: "HASAN", password: "123456", fullname: "Hasan Usta", role: "Bakımcı" },

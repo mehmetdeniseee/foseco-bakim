@@ -1727,6 +1727,7 @@ function showAuthView(view) {
     const formSf = document.getElementById("auth-form-safety");
     const formOn = document.getElementById("auth-form-oneri");
     if (view === "oneri") {
+        try { renderOneriAlicilari(); } catch (e) {}
         hideEl(boxArea); hideEl(formOp); hideEl(formBak); hideEl(formSf);
         showEl(formOn, "block");
         const a = document.getElementById("on-ad");
@@ -2801,13 +2802,13 @@ function fabrikaOnerileri() {
 function _oneriKaydet(o, kanal) {
     let k = (safetyAudits || []).find(function (x) { return x && x.id === o.id; });
     if (!k) {
-        k = { id: o.id, kayitTuru: "fabrika-oneri", tarih: o.tarih, ad: o.ad, oneri: o.metin, kanal: [], durum: "Yeni",
+        k = { id: o.id, kayitTuru: "fabrika-oneri", tarih: o.tarih, ad: o.ad, oneri: o.metin, alici: o.alici.ad, aliciId: o.alici.id, kanal: [], durum: "Yeni",
               kaydeden: currentUser ? (currentUser.fullname || currentUser.username) : "" };
         safetyAudits.push(k);
     }
     if (!Array.isArray(k.kanal)) k.kanal = [];
     if (k.kanal.indexOf(kanal) < 0) k.kanal.push(kanal);
-    sonOneriKaydi = { id: o.id, ad: o.ad, metin: o.metin };
+    sonOneriKaydi = { id: o.id, ad: o.ad, metin: o.metin, alici: o.alici.id };
     saveState();
     try { syncPush(true); } catch (e) {}
     try { renderFabrikaOnerileri(); } catch (e) {}
@@ -2823,7 +2824,7 @@ function renderFabrikaOnerileri() {
     const cnt = document.getElementById("oneri-count");
     if (!box) return;
     const q = ((document.getElementById("search-oneri") || {}).value || "").toLocaleLowerCase("tr-TR").trim();
-    const list = q ? all.filter(function (k) { return (k.id + " " + k.ad + " " + k.oneri).toLocaleLowerCase("tr-TR").indexOf(q) >= 0; }) : all;
+    const list = q ? all.filter(function (k) { return (k.id + " " + k.ad + " " + k.oneri + " " + (k.alici || "")).toLocaleLowerCase("tr-TR").indexOf(q) >= 0; }) : all;
     if (cnt) cnt.innerText = String(list.length);
     if (!list.length) {
         box.innerHTML = '<div class="card p-8 text-center"><p class="empty">' + (all.length ? "Aramaya uyan öneri yok." : "Henüz öneri yok.") + '</p></div>';
@@ -2833,7 +2834,7 @@ function renderFabrikaOnerileri() {
         const kanal = (k.kanal || []).map(function (c) { return c === "mail" ? "E-posta" : c === "whatsapp" ? "WhatsApp" : c; }).join(" + ");
         return '<div class="card oneri-card">' +
             '<div class="oneri-top"><span class="oneri-id">' + _esc(k.id) + '</span><span class="oneri-date">' + _esc(String(k.tarih || "").replace("T", " ")) + '</span></div>' +
-            '<div class="oneri-name"><i class="fa-solid fa-user-pen"></i> ' + _esc(k.ad) + '</div>' +
+            '<div class="oneri-name"><i class="fa-solid fa-user-pen"></i> ' + _esc(k.ad) + (k.alici ? ' <span class="oneri-to">→ ' + _esc(k.alici) + '</span>' : '') + '</div>' +
             '<p class="oneri-text">' + _esc(k.oneri) + '</p>' +
             (kanal ? '<div class="oneri-meta">Gönderim: ' + _esc(kanal) + '</div>' : '') +
             '</div>';
@@ -2844,14 +2845,26 @@ function exportFabrikaOnerileriExcel() {
     const list = fabrikaOnerileri();
     if (!list.length) { alert("İndirilecek öneri yok."); return; }
     const rows = list.map(function (k) {
-        return { "Öneri No": k.id, "Tarih": String(k.tarih || "").replace("T", " "), "Ad Soyad": k.ad || "", "Öneri": k.oneri || "",
+        return { "Öneri No": k.id, "Tarih": String(k.tarih || "").replace("T", " "), "Ad Soyad": k.ad || "", "Kime": k.alici || "", "Öneri": k.oneri || "",
                  "Gönderim": (k.kanal || []).join(", "), "Durum": k.durum || "" };
     });
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!cols"] = [{ wch: 18 }, { wch: 17 }, { wch: 22 }, { wch: 80 }, { wch: 16 }, { wch: 10 }];
+    ws["!cols"] = [{ wch: 18 }, { wch: 17 }, { wch: 22 }, { wch: 20 }, { wch: 80 }, { wch: 16 }, { wch: 10 }];
     XLSX.utils.book_append_sheet(wb, ws, "Fabrika Önerileri");
     _xlsxDownload(wb, "FOSECO_Fabrika_Onerileri_" + _dateStamp() + ".xlsx");
+}
+
+function renderOneriAlicilari() {
+    const box = document.getElementById("on-alici-grid");
+    if (!box || box.childElementCount) return;
+    box.innerHTML = (ONERI_ALICILARI || []).map(function (a) {
+        return '<label class="alici"><input type="radio" name="on-alici" value="' + a.id + '" required><span>' + _esc(a.ad) + '</span></label>';
+    }).join("");
+}
+function _secilenAlici() {
+    const r = document.querySelector('input[name="on-alici"]:checked');
+    return r ? (ONERI_ALICILARI || []).find(function (a) { return a.id === r.value; }) : null;
 }
 
 function openOneriForm() {
@@ -2874,6 +2887,11 @@ function closeOneriForm() {
 function _oneriBilgi() {
     const ad = (document.getElementById("on-ad").value || "").trim();
     const metin = (document.getElementById("on-metin").value || "").trim();
+    const alici = _secilenAlici();
+    if (!alici) {
+        alert("Lütfen önerinin kime iletileceğini seçin.");
+        return null;
+    }
     if (!ad || !metin) {
         alert("Lütfen adınızı ve önerinizi yazın.");
         return null;
@@ -2882,8 +2900,8 @@ function _oneriBilgi() {
     const pad = n => String(n).padStart(2, "0");
     const tarih = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
     // Aynı öneri (mail başarısız olup WhatsApp ile tekrar gönderilirse) tek kayıt olarak kalsın
-    const id = (sonOneriKaydi && sonOneriKaydi.ad === ad && sonOneriKaydi.metin === metin) ? sonOneriKaydi.id : ("ONR-FB-" + Date.now().toString(36).toUpperCase());
-    return { ad, metin, tarih, id };
+    const id = (sonOneriKaydi && sonOneriKaydi.ad === ad && sonOneriKaydi.metin === metin && sonOneriKaydi.alici === alici.id) ? sonOneriKaydi.id : ("ONR-FB-" + Date.now().toString(36).toUpperCase());
+    return { ad, metin, tarih, id, alici };
 }
 
 function _oneriSifirla() {
@@ -2901,11 +2919,12 @@ async function handleOneriMail(e) {
     const eski = btn ? btn.innerHTML : "";
     if (btn) { btn.disabled = true; btn.innerHTML = "Gönderiliyor…"; }
     _oneriKaydet(o, "mail");
-    const subject = "[FOSECO FABRİKA ÖNERİSİ] " + o.id + " - " + o.ad;
+    const subject = "[FOSECO FABRİKA ÖNERİSİ] " + o.alici.ad + " - " + o.id + " - " + o.ad;
     const body =
 `FOSECO FABRİKA İÇİN ÖNERİ
 
 ÖNERİ NO: ${o.id}
+KİME: ${o.alici.ad}
 ADI SOYADI: ${o.ad}
 TARİH & SAAT: ${o.tarih}
 --------------------------------------------------
@@ -2915,11 +2934,14 @@ ${o.metin}
 Bu öneri Foseco Bakım Portalı "Fabrika İçin Öneriler" formundan gönderilmiştir.`;
     let sonuc = { ok: false };
     try {
-        sonuc = await sendEmailBackground({ subject, body, type: "operator", to: ONERI_MAIL_TO, cc: ONERI_MAIL_CC, attachments: [] });
+        sonuc = await sendEmailBackground({ subject, body, type: "operator",
+            to: o.alici.mail ? o.alici.mail : ONERI_MAIL_TO,
+            cc: o.alici.mail ? [] : ONERI_MAIL_CC,
+            attachments: [] });
     } catch (err) { console.warn(err); }
     if (btn) { btn.disabled = false; btn.innerHTML = eski; }
     if (sonuc && sonuc.ok) {
-        alert("✅ Teşekkürler " + o.ad + "!\nÖneriniz (" + o.id + ") yöneticilere e-posta ile iletildi.");
+        alert("✅ Teşekkürler " + o.ad + "!\nÖneriniz (" + o.id + ") " + o.alici.ad + " için e-posta ile iletildi.");
         _oneriSifirla();
     } else {
         alert("E-posta gönderilemedi (" + ((sonuc && sonuc.error) || "bağlantı") + ").\nÖnerinizi WhatsApp ile gönderebilirsiniz; yazdıklarınız formda duruyor.");
@@ -2933,10 +2955,12 @@ function handleOneriWhatsApp() {
     _oneriKaydet(o, "whatsapp");
     const text = "*FOSECO – Fabrika İçin Öneri*\n\n" +
         "Öneri No: " + o.id + "\n" +
+        "Kime: " + o.alici.ad + "\n" +
         "Ad Soyad: " + o.ad + "\n" +
         "Tarih: " + o.tarih + "\n\n" +
         "*Öneri:*\n" + o.metin;
-    const num = (typeof WHATSAPP_NUMBER !== "undefined" && WHATSAPP_NUMBER) ? String(WHATSAPP_NUMBER).replace(/\D/g, "") : "";
+    const hedef = o.alici.tel || ((typeof WHATSAPP_NUMBER !== "undefined" && WHATSAPP_NUMBER) ? WHATSAPP_NUMBER : "");
+    const num = String(hedef || "").replace(/\D/g, "");
     window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(text), "_blank", "noopener");
     _oneriSifirla();
 }
