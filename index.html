@@ -681,13 +681,20 @@
             <button type="button" data-sf="ozet" onclick="setSafetyView('ozet')" class="on">Özet</button>
             <button type="button" data-sf="audit" onclick="setSafetyView('audit')">Audit <span id="sf-tab-audit" class="count orange">0</span></button>
             <button type="button" data-sf="sio" onclick="setSafetyView('sio')">SİO <span id="sf-tab-sio" class="count orange">0</span></button>
+            <button type="button" data-sf="katilim" onclick="setSafetyView('katilim')">Katılım</button>
           </div>
           <div class="chips" id="sf-range">
             <button type="button" data-r="bu-ay" onclick="setSafetyRange('bu-ay')" class="chip">Bu Ay</button>
             <button type="button" data-r="son-3" onclick="setSafetyRange('son-3')" class="chip">Son 3 Ay</button>
             <button type="button" data-r="bu-yil" onclick="setSafetyRange('bu-yil')" class="chip">Bu Yıl</button>
             <button type="button" data-r="tumu" onclick="setSafetyRange('tumu')" class="chip on">Tümü</button>
+            <button type="button" data-r="ozel" onclick="setSafetyRange('ozel')" class="chip">Özel Aralık</button>
           </div>
+          <div id="sf-ozel" class="list sf-ozel hidden">
+            <div class="field"><label for="sf-bas">Başlangıç</label><input type="date" id="sf-bas" onchange="renderSafetyPage()"></div>
+            <div class="field"><label for="sf-bit">Bitiş</label><input type="date" id="sf-bit" onchange="renderSafetyPage()"></div>
+          </div>
+          <p class="sf-aralik-yazi" id="sf-aralik-yazi"></p>
 
           <!-- Alt sayfa: ÖZET -->
           <div id="sf-view-ozet" class="sf-view">
@@ -697,6 +704,12 @@
               <div class="card stat link" onclick="setSafetyView('sio')"><b id="sf-kpi-sio">0</b><span>SİO bildirimi</span></div>
               <div class="card stat link" onclick="setSafetyView('sio', 'acik')"><b id="sf-kpi-sio-acik" class="c-orange">0</b><span>Açık SİO</span></div>
             </div>
+            <h2 class="section-title">Yapılanlar ve açık olanlar</h2>
+            <div class="stats two">
+              <div class="card stat"><b id="sf-kpi-yapildi" class="c-blue">%0</b><span>Kapatılma oranı</span></div>
+              <div class="card stat link" onclick="setSafetyView('audit','acik')"><b id="sf-kpi-acik-toplam" class="c-orange">0</b><span>Açık bekleyen</span></div>
+            </div>
+            <div class="card pad durum-card" id="sf-durum"></div>
             <h2 class="section-title">Aylık Audit ve SİO</h2>
             <div class="card pad">
               <div class="chart-box"><canvas id="sf-chart-aylik" aria-label="Aylık Safety Audit ve SİO sayıları"></canvas></div>
@@ -726,11 +739,50 @@
                 <option value="">Tüm audit'ler</option>
                 <option value="uygunsuz">Uygunsuzluk bulunan</option>
                 <option value="temiz">Uygunsuzluk yok</option>
+                <option value="acik">Uygunsuzluk açık</option>
+                <option value="yapildi">Uygunsuzluk giderildi</option>
               </select>
               <button type="button" onclick="exportSafetyAuditsExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button>
             </div>
             <h2 class="section-title"><span><i class="fa-solid fa-shield-halved"></i> Safety Audit Kayıtları <span id="safety-audit-count" class="count orange">0</span></span></h2>
             <div id="safety-audit-list" class="record-list"></div>
+          </div>
+
+          <!-- Alt sayfa: KATILIM -->
+          <div id="sf-view-katilim" class="sf-view hidden">
+            <div class="stats four">
+              <div class="card stat"><b id="kt-genel">0%</b><span>Genel katılım</span></div>
+              <div class="card stat"><b id="kt-katilan">0</b><span>Katılan kişi</span></div>
+              <div class="card stat"><b id="kt-kisi">0</b><span>Toplam kişi</span></div>
+              <div class="card stat"><b id="kt-hedef">0</b><span>Hedef audit</span></div>
+            </div>
+            <p class="sf-aciklama" id="kt-aciklama"></p>
+            <h2 class="section-title">Aylık katılım</h2>
+            <div class="card pad">
+              <p class="muted-sm">Her ay, hedefin ne kadarı gerçekleşti (%)</p>
+              <div class="chart-box"><canvas id="kt-chart-aylik" aria-label="Aylık katılım yüzdesi"></canvas></div>
+            </div>
+            <h2 class="section-title">Bölüm bazında katılım</h2>
+            <div class="card pad">
+              <div class="chart-box tall" id="kt-chart-bolum-box"><canvas id="kt-chart-bolum" aria-label="Bölüm bazında katılım yüzdesi"></canvas></div>
+              <div class="table-wrap mt">
+                <table class="ios-table">
+                  <thead><tr><th>Bölüm</th><th class="text-right">Kişi</th><th class="text-right">Katılan</th><th class="text-right">Audit</th><th class="text-right">Hedef</th><th class="text-right">Katılım</th></tr></thead>
+                  <tbody id="kt-tablo-bolum"></tbody>
+                </table>
+              </div>
+            </div>
+            <h2 class="section-title">Kişi bazında katılım
+              <button type="button" onclick="exportKatilimExcel()" class="pill-btn green"><i class="fa-solid fa-file-excel"></i><span>Excel</span></button></h2>
+            <div class="card pad">
+              <div class="chart-box tall" id="kt-chart-kisi-box"><canvas id="kt-chart-kisi" aria-label="Kişi bazında katılım yüzdesi"></canvas></div>
+              <div class="table-wrap mt">
+                <table class="ios-table">
+                  <thead><tr><th>Kişi</th><th>Bölüm</th><th class="text-right">Audit</th><th class="text-right">Hedef</th><th class="text-right">Katılım</th></tr></thead>
+                  <tbody id="kt-tablo-kisi"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
           <!-- Alt sayfa: SİO BİLDİRİMLERİ -->

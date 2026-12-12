@@ -10,6 +10,15 @@ const API_BASE = "https://denise.fra1.mystaging.site/";
 // Numara boşsa WhatsApp kişi/grup seçme ekranı açılır. Numara girilirse (ülke koduyla, örn. "905xxxxxxxxx") doğrudan o kişiye gider.
 const WHATSAPP_NUMBER = "";
 
+// Safety Audit katılım hesabı
+//   SAFETY_AYLIK_HEDEF: bir kişinin ayda yapması beklenen audit sayısı (katılım % = yapılan / hedef)
+//   SAFETY_KATILIMCILAR: audit yapması beklenen kişiler. Boş bırakılırsa şimdiye kadar audit yapmış herkes alınır.
+//     Doldurulursa listede olup hiç audit yapmayanlar da %0 olarak görünür. Örnek:
+//     { ad: "Ahmet Yılmaz", bolum: "Üretim" },
+const SAFETY_AYLIK_HEDEF = 2;
+const SAFETY_KATILIMCILAR = [
+];
+
 // "Fabrika İçin Öneriler" formundaki alıcılar. Her birinin e-posta ve telefonunu yazın.
 //   mail: e-posta adresi (öneri bu adrese gider)
 //   tel : WhatsApp numarası, ülke koduyla, boşluksuz (örn. "905321234567")

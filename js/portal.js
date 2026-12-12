@@ -2788,18 +2788,27 @@ function sfAuditTarih(k) { return _sfDate(k.tarih); }
 function sfSioTarih(a) { return _sfDate(a.baslangic || a.tarih); }
 function sfUygunsuzMu(k) { const t = String(k.uygunsuzOlaylar || "").trim(); return !!t && t !== "-"; }
 function sfAcikMi(a) { return a.durum !== "Tamamlandı"; }
+// Audit uygunsuzluğu: aksiyonDurum "Yapıldı" değilse açık sayılır
+function sfBulguYapildiMi(k) { return k.aksiyonDurum === "Yapıldı"; }
 
+function _ayBasi(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+// Seçili aralık: { bas, bit } (bit dahil, gün sonu). "Tümü"nde bas = ilk kayıt.
 function _sfAralik() {
-    const now = new Date(); let bas = null;
+    const now = new Date();
+    let bas = null, bit = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
     if (sfRange === "bu-ay") bas = new Date(now.getFullYear(), now.getMonth(), 1);
     else if (sfRange === "son-3") bas = new Date(now.getFullYear(), now.getMonth() - 2, 1);
     else if (sfRange === "bu-yil") bas = new Date(now.getFullYear(), 0, 1);
-    return bas;
+    else if (sfRange === "ozel") {
+        const b = (document.getElementById("sf-bas") || {}).value, e = (document.getElementById("sf-bit") || {}).value;
+        if (b) bas = new Date(b + "T00:00:00");
+        if (e) bit = new Date(e + "T23:59:59");
+    }
+    return { bas, bit };
 }
 function _sfFiltre(list, tarihFn) {
-    const bas = _sfAralik();
-    if (!bas) return list;
-    return list.filter(function (x) { const d = tarihFn(x); return d && d >= bas; });
+    const r = _sfAralik();
+    return list.filter(function (x) { const d = tarihFn(x); if (!d) return !r.bas; return (!r.bas || d >= r.bas) && d <= r.bit; });
 }
 
 function updateSafetyBadge() {
@@ -2810,7 +2819,7 @@ function updateSafetyBadge() {
 function setSafetyView(v, filtre) {
     sfView = v || "ozet";
     document.querySelectorAll("#sf-tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.sf === sfView); });
-    ["ozet", "audit", "sio"].forEach(function (k) {
+    ["ozet", "audit", "sio", "katilim"].forEach(function (k) {
         const el = document.getElementById("sf-view-" + k);
         if (el) el.classList.toggle("hidden", k !== sfView);
     });
@@ -2824,6 +2833,14 @@ function setSafetyView(v, filtre) {
 function setSafetyRange(r) {
     sfRange = r || "tumu";
     document.querySelectorAll("#sf-range .chip").forEach(function (b) { b.classList.toggle("on", b.dataset.r === sfRange); });
+    const oz = document.getElementById("sf-ozel");
+    if (oz) oz.classList.toggle("hidden", sfRange !== "ozel");
+    if (sfRange === "ozel") {
+        const b = document.getElementById("sf-bas"), e = document.getElementById("sf-bit"), now = new Date();
+        const iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+        if (b && !b.value) b.value = iso(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+        if (e && !e.value) e.value = iso(now);
+    }
     renderSafetyPage();
 }
 
@@ -2850,8 +2867,13 @@ function renderSafetyPage() {
     set("sf-tab-audit", audits.length); set("sf-tab-sio", siolar.length);
     set("sf-kpi-audit", audits.length); set("sf-kpi-uygunsuz", audits.filter(sfUygunsuzMu).length);
     set("sf-kpi-sio", siolar.length); set("sf-kpi-sio-acik", siolar.filter(sfAcikMi).length);
+    const r = _sfAralik(), fmt = function (d) { return d ? d.toLocaleDateString("tr-TR") : ""; };
+    const yazi = document.getElementById("sf-aralik-yazi");
+    if (yazi) yazi.innerText = r.bas ? (fmt(r.bas) + " – " + fmt(r.bit)) : ("Tüm kayıtlar (" + fmt(r.bit) + " tarihine kadar)");
+    _sfDurum(audits, siolar);
     if (sfView === "ozet") _sfOzet(audits, siolar);
     else if (sfView === "audit") _sfAuditListe(audits);
+    else if (sfView === "katilim") _sfKatilim(audits);
     else _sfSioListe(siolar);
 }
 
@@ -2919,12 +2941,156 @@ function _sfOzet(audits, siolar) {
     }).join("") : '<tr><td colspan="4" class="text-center text-slate-400 p-3">Bulgu yok</td></tr>';
 }
 
+// ---------- Yapılanlar / açık olanlar ----------
+function _sfDurum(audits, siolar) {
+    const bul = audits.filter(sfUygunsuzMu);
+    const bY = bul.filter(sfBulguYapildiMi).length, bA = bul.length - bY;
+    const sY = siolar.filter(function (a) { return !sfAcikMi(a); }).length, sA = siolar.length - sY;
+    const yz = function (y, t) { return t ? Math.round(y / t * 100) : 0; };
+    const satir = function (ad, y, a, filtreTip) {
+        const t = y + a, py = yz(y, t), pa = t ? 100 - py : 0;
+        return '<button type="button" class="durum-row" onclick="' + filtreTip + '">' +
+            '<div class="durum-top"><b>' + ad + '</b><span>' + t + ' kayıt</span></div>' +
+            '<div class="durum-bar" role="img" aria-label="' + ad + ': yüzde ' + py + ' yapıldı, yüzde ' + pa + ' açık">' +
+                (t ? '<i class="y" style="width:' + py + '%"></i><i class="a" style="width:' + pa + '%"></i>' : '<i class="bos" style="width:100%"></i>') + '</div>' +
+            '<div class="durum-leg"><span class="lg-y"><i class="fa-solid fa-circle-check"></i> Yapılan ' + y + ' · %' + py + '</span>' +
+            '<span class="lg-a"><i class="fa-solid fa-triangle-exclamation"></i> Açık ' + a + ' · %' + pa + '</span></div></button>';
+    };
+    const box = document.getElementById("sf-durum");
+    if (box) box.innerHTML = satir("Audit uygunsuzlukları", bY, bA, "setSafetyView('audit','acik')") + satir("SİO bildirimleri", sY, sA, "setSafetyView('sio','acik')");
+    const t = bul.length + siolar.length;
+    const set = function (id, v) { const el = document.getElementById(id); if (el) el.innerText = String(v); };
+    set("sf-kpi-yapildi", "%" + yz(bY + sY, t));
+    set("sf-kpi-acik-toplam", bA + sA);
+}
+
+// ---------- Katılım ----------
+// İsim/bölüm eşleştirme: büyük-küçük harf, Türkçe karakter ve boşluk farkları aynı sayılır (Bakim = BAKIM = Bakım)
+function _ktAnahtar(ad) {
+    return String(ad || "").trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR")
+        .replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C");
+}
+function _ktKisiler() {
+    // Katılımcı listesi: data.js'te tanımlıysa o; değilse şimdiye kadar audit yapmış herkes
+    const map = {};
+    const tanimli = (typeof SAFETY_KATILIMCILAR !== "undefined" && Array.isArray(SAFETY_KATILIMCILAR)) ? SAFETY_KATILIMCILAR.filter(function (k) { return k && k.ad; }) : [];
+    if (tanimli.length) {
+        tanimli.forEach(function (k) { map[_ktAnahtar(k.ad)] = { ad: String(k.ad).trim(), bolum: String(k.bolum || "Belirtilmemiş").trim(), tanimli: true }; });
+    } else {
+        sfAuditler().slice().sort(function (a, b) { return String(a.tarih || "").localeCompare(String(b.tarih || "")); }).forEach(function (k) {
+            const key = _ktAnahtar(k.ad); if (!key) return;
+            map[key] = { ad: String(k.ad).trim(), bolum: String(k.bolum || "Belirtilmemiş").trim() || "Belirtilmemiş" }; // en son bilinen bölüm
+        });
+    }
+    return map;
+}
+function _ktAylar(audits) {
+    const r = _sfAralik();
+    let bas = r.bas;
+    if (!bas) { const ds = audits.map(sfAuditTarih).filter(Boolean); bas = ds.length ? new Date(Math.min.apply(null, ds)) : new Date(); }
+    const out = []; let d = _ayBasi(bas); const son = _ayBasi(r.bit);
+    while (d <= son && out.length < 60) { out.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); d = new Date(d.getFullYear(), d.getMonth() + 1, 1); }
+    return out;
+}
+function _ktHesapla(audits) {
+    const hedef = Math.max(1, Number(typeof SAFETY_AYLIK_HEDEF !== "undefined" ? SAFETY_AYLIK_HEDEF : 1) || 1);
+    const kisiler = _ktKisiler();
+    const tanimliListe = Object.values(kisiler).some(function (k) { return k.tanimli; });
+    const aylar = _ktAylar(audits);
+    const sayim = {}; // kişi → ay → adet
+    audits.forEach(function (k) {
+        const key = _ktAnahtar(k.ad); const d = sfAuditTarih(k); if (!key || !d) return;
+        if (!kisiler[key]) { if (tanimliListe) return; kisiler[key] = { ad: String(k.ad).trim(), bolum: String(k.bolum || "Belirtilmemiş").trim() }; }
+        const ay = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+        sayim[key] = sayim[key] || {}; sayim[key][ay] = (sayim[key][ay] || 0) + 1;
+    });
+    // Kişi: her ay hedefe kadar sayılır (fazlası bir sonraki ayı kapatmaz)
+    const kisi = Object.keys(kisiler).map(function (key) {
+        const s = sayim[key] || {}; let yapilan = 0, sayilan = 0, aktifAy = 0;
+        aylar.forEach(function (ay) { const n = s[ay] || 0; yapilan += n; sayilan += Math.min(n, hedef); if (n > 0) aktifAy++; });
+        const h = hedef * aylar.length;
+        return { ad: kisiler[key].ad, bolum: kisiler[key].bolum, yapilan, sayilan, hedef: h, aktifAy, yuzde: h ? Math.round(sayilan / h * 100) : 0 };
+    }).sort(function (a, b) { return b.yuzde - a.yuzde || b.yapilan - a.yapilan || a.ad.localeCompare(b.ad, "tr"); });
+    const bolumMap = {};
+    kisi.forEach(function (k) {
+        const bk = _ktAnahtar(k.bolum) || "BELIRTILMEMIS";
+        const b = bolumMap[bk] = bolumMap[bk] || { bolum: k.bolum, kisi: 0, katilan: 0, yapilan: 0, sayilan: 0, hedef: 0 };
+        if (/[ıİşŞğĞüÜöÖçÇ]/.test(k.bolum) && !/[ıİşŞğĞüÜöÖçÇ]/.test(b.bolum)) b.bolum = k.bolum; // Türkçe yazılışı tercih et
+        b.kisi++; if (k.yapilan > 0) b.katilan++; b.yapilan += k.yapilan; b.sayilan += k.sayilan; b.hedef += k.hedef;
+    });
+    const bolum = Object.values(bolumMap).map(function (b) { b.yuzde = b.hedef ? Math.round(b.sayilan / b.hedef * 100) : 0; return b; })
+        .sort(function (a, b) { return b.yuzde - a.yuzde || a.bolum.localeCompare(b.bolum, "tr"); });
+    const aylik = aylar.map(function (ay) {
+        let sayilan = 0, katilan = 0;
+        Object.keys(kisiler).forEach(function (key) { const n = ((sayim[key] || {})[ay]) || 0; sayilan += Math.min(n, hedef); if (n > 0) katilan++; });
+        const h = hedef * Object.keys(kisiler).length;
+        return { ay, yuzde: h ? Math.round(sayilan / h * 100) : 0, katilan, kisi: Object.keys(kisiler).length };
+    });
+    const topH = kisi.reduce(function (t, k) { return t + k.hedef; }, 0), topS = kisi.reduce(function (t, k) { return t + k.sayilan; }, 0);
+    return { hedef, aylar, kisi, bolum, aylik, tanimliListe, genel: topH ? Math.round(topS / topH * 100) : 0, topHedef: topH };
+}
+
+function _sfKatilim(audits) {
+    const K = _ktHesapla(audits); window._ktSon = K;
+    const R = _sfRenkler();
+    const set = function (id, v) { const el = document.getElementById(id); if (el) el.innerText = String(v); };
+    set("kt-genel", "%" + K.genel); set("kt-katilan", K.kisi.filter(function (k) { return k.yapilan > 0; }).length);
+    set("kt-kisi", K.kisi.length); set("kt-hedef", K.topHedef);
+    set("kt-aciklama", "Hedef: kişi başı ayda " + K.hedef + " audit · " + K.aylar.length + " ay · " +
+        (K.tanimliListe ? "Katılımcı listesi tanımlı." : "Kişi listesi: şimdiye kadar audit yapmış herkes (tam liste data.js'e eklenebilir)."));
+    const yuzdeEksen = { beginAtZero: true, max: 100, ticks: { stepSize: 25, color: R.yazi, callback: function (v) { return "%" + v; } }, grid: { color: R.grid }, border: { display: false } };
+    const tip = { padding: 10, cornerRadius: 10, displayColors: false };
+    // Aylık
+    _sfChart("kt-chart-aylik", {
+        type: "bar",
+        data: { labels: K.aylik.map(function (a) { const [y, m] = a.ay.split("-"); return SF_AYLAR[Number(m) - 1] + " " + y.slice(2); }),
+                datasets: [{ label: "Katılım", data: K.aylik.map(function (a) { return a.yuzde; }), backgroundColor: R.audit, borderRadius: 4, borderSkipped: "bottom", maxBarThickness: 26 }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+            plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: { label: function (c) { const a = K.aylik[c.dataIndex]; return "%" + a.yuzde + " · " + a.katilan + "/" + a.kisi + " kişi katıldı"; } } }) },
+            scales: { x: { grid: { display: false }, ticks: { color: R.yazi } }, y: yuzdeEksen } }
+    });
+    // Yatay yüzde grafikleri
+    const yatay = function (id, boxId, etiketler, degerler, detay) {
+        const box = document.getElementById(boxId); if (box) box.style.height = Math.max(120, 30 + etiketler.length * 30) + "px";
+        _sfChart(id, { type: "bar",
+            data: { labels: etiketler, datasets: [{ label: "Katılım", data: degerler, backgroundColor: R.audit, borderRadius: 4, borderSkipped: false, maxBarThickness: 18 }] },
+            options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+                plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: { label: function (c) { return detay(c.dataIndex); } } }) },
+                scales: { x: yuzdeEksen, y: { grid: { display: false }, ticks: { color: R.yazi } } } } });
+    };
+    yatay("kt-chart-bolum", "kt-chart-bolum-box", K.bolum.map(function (b) { return b.bolum; }), K.bolum.map(function (b) { return b.yuzde; }),
+        function (i) { const b = K.bolum[i]; return "%" + b.yuzde + " · " + b.katilan + "/" + b.kisi + " kişi · " + b.yapilan + " audit"; });
+    yatay("kt-chart-kisi", "kt-chart-kisi-box", K.kisi.map(function (k) { return k.ad; }), K.kisi.map(function (k) { return k.yuzde; }),
+        function (i) { const k = K.kisi[i]; return "%" + k.yuzde + " · " + k.yapilan + " audit / hedef " + k.hedef; });
+    const yzd = function (v) { return '<b class="' + (v >= 100 ? "c-green" : v === 0 ? "c-red" : "") + '">%' + v + '</b>'; };
+    const tb = document.getElementById("kt-tablo-bolum");
+    if (tb) tb.innerHTML = K.bolum.length ? K.bolum.map(function (b) {
+        return '<tr><td>' + _esc(b.bolum) + '</td><td class="text-right">' + b.kisi + '</td><td class="text-right">' + b.katilan + '</td><td class="text-right">' + b.yapilan + '</td><td class="text-right">' + b.hedef + '</td><td class="text-right">' + yzd(b.yuzde) + '</td></tr>';
+    }).join("") : '<tr><td colspan="6" class="text-center text-slate-400 p-3">Kayıt yok</td></tr>';
+    const tk = document.getElementById("kt-tablo-kisi");
+    if (tk) tk.innerHTML = K.kisi.length ? K.kisi.map(function (k) {
+        return '<tr><td>' + _esc(k.ad) + '</td><td>' + _esc(k.bolum) + '</td><td class="text-right">' + k.yapilan + '</td><td class="text-right">' + k.hedef + '</td><td class="text-right">' + yzd(k.yuzde) + '</td></tr>';
+    }).join("") : '<tr><td colspan="5" class="text-center text-slate-400 p-3">Kayıt yok</td></tr>';
+}
+
+function exportKatilimExcel() {
+    const K = window._ktSon || _ktHesapla(_sfFiltre(sfAuditler(), sfAuditTarih));
+    if (!K.kisi.length) { alert("İndirilecek katılım verisi yok."); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(K.kisi.map(function (k) { return { "Kişi": k.ad, "Bölüm": k.bolum, "Yapılan Audit": k.yapilan, "Hedef": k.hedef, "Katılım %": k.yuzde, "Audit yapılan ay": k.aktifAy }; })), "Kişi Bazında");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(K.bolum.map(function (b) { return { "Bölüm": b.bolum, "Kişi": b.kisi, "Katılan": b.katilan, "Yapılan Audit": b.yapilan, "Hedef": b.hedef, "Katılım %": b.yuzde }; })), "Bölüm Bazında");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(K.aylik.map(function (a) { return { "Ay": a.ay, "Katılan Kişi": a.katilan, "Toplam Kişi": a.kisi, "Katılım %": a.yuzde }; })), "Aylık");
+    _xlsxDownload(wb, "FOSECO_Safety_Katilim_" + _dateStamp() + ".xlsx");
+}
+
 function _sfAuditListe(audits) {
     const q = ((document.getElementById("sf-search-audit") || {}).value || "").toLocaleLowerCase("tr-TR").trim();
     const f = (document.getElementById("sf-filter-audit") || {}).value || "";
     let list = audits.slice().sort(function (a, b) { return String(b.tarih || "").localeCompare(String(a.tarih || "")); });
     if (f === "uygunsuz") list = list.filter(sfUygunsuzMu);
     if (f === "temiz") list = list.filter(function (k) { return !sfUygunsuzMu(k); });
+    if (f === "acik") list = list.filter(function (k) { return sfUygunsuzMu(k) && !sfBulguYapildiMi(k); });
+    if (f === "yapildi") list = list.filter(function (k) { return sfUygunsuzMu(k) && sfBulguYapildiMi(k); });
     if (q) list = list.filter(function (k) { return [k.id, k.ad, k.bolum, k.hat, k.makine, k.uygunOlaylar, k.uygunsuzOlaylar, k.oneriler].join(" ").toLocaleLowerCase("tr-TR").indexOf(q) >= 0; });
     const cnt = document.getElementById("safety-audit-count"); if (cnt) cnt.innerText = String(list.length);
     const box = document.getElementById("safety-audit-list"); if (!box) return;
@@ -2936,7 +3102,7 @@ function _sfAuditListe(audits) {
             '<div class="oneri-top"><span class="oneri-id">' + _esc(k.id) + '</span><span>' + _esc(String(k.tarih || "").replace("T", " ")) + '</span></div>' +
             '<div class="sf-line"><b>' + _esc(k.ad) + '</b>' + (k.bolum ? ' · ' + _esc(k.bolum) : '') + '</div>' +
             '<div class="sf-sub">' + _esc(k.hat || "-") + ' / ' + _esc(k.makine || "-") + '</div>' +
-            '<div class="sf-tags">' + (bulgu ? '<span class="tag red"><i class="fa-solid fa-triangle-exclamation"></i> Uygunsuzluk var</span>' : '<span class="tag green"><i class="fa-solid fa-circle-check"></i> Uygunsuzluk yok</span>') +
+            '<div class="sf-tags">' + (bulgu ? (sfBulguYapildiMi(k) ? '<span class="tag green"><i class="fa-solid fa-check-double"></i> Uygunsuzluk giderildi</span>' : '<span class="tag red"><i class="fa-solid fa-triangle-exclamation"></i> Uygunsuzluk açık</span>') : '<span class="tag green"><i class="fa-solid fa-circle-check"></i> Uygunsuzluk yok</span>') +
             ((k.gorseller && k.gorseller.length) ? '<span class="tag gray">' + k.gorseller.length + ' görsel</span>' : '') + '</div>' +
             (bulgu ? '<p class="sf-text"><b>Uygunsuz:</b> ' + _esc(kisa(k.uygunsuzOlaylar)) + '</p>' : '') +
             '</button>';
@@ -2977,6 +3143,17 @@ function openSafetyDetay(tip, id) {
         govde = '<div class="list">' + row("Adı Soyadı", k.ad) + row("Bölüm", k.bolum) + row("Hat / Makine", (k.hat || "-") + " / " + (k.makine || "-")) + '</div>' +
             '<div class="list mt">' + row("Gördüğü uygun olaylar", k.uygunOlaylar) + row("Gördüğü uygunsuz olaylar", k.uygunsuzOlaylar) + row("Öneriler", k.oneriler) + '</div>';
         gorseller = k.gorseller || [];
+        if (sfUygunsuzMu(k)) {
+            if (sfBulguYapildiMi(k)) {
+                govde += '<p class="group-label">Uygunsuzluk durumu</p><div class="list">' + row("Durum", "Yapıldı ✓") + row("Yapılan işlem", k.aksiyonNot) +
+                    row("Yapan / Tarih", (k.aksiyonYapan || "-") + " · " + String(k.aksiyonTarih || "").replace("T", " ")) + '</div>' +
+                    '<div class="btn-row"><button type="button" class="btn tinted" onclick="setAuditAksiyon(\'' + _esc(k.id) + '\', false)">Tekrar açık yap</button></div>';
+            } else {
+                govde += '<p class="group-label">Uygunsuzluk durumu: <b class="c-orange">Açık</b></p>' +
+                    '<div class="list"><div class="field area"><label for="sf-aksiyon-not">Yapılan işlem *</label><textarea id="sf-aksiyon-not" rows="2" placeholder="Uygunsuzluk için ne yapıldı?"></textarea></div></div>' +
+                    '<div class="btn-row"><button type="button" class="btn green grow-2" onclick="setAuditAksiyon(\'' + _esc(k.id) + '\', true)"><i class="fa-solid fa-check-double"></i> Yapıldı olarak işaretle</button></div>';
+            }
+        }
     } else {
         const a = sfSiolar().find(function (x) { return x.id === id; }); if (!a) return;
         baslik = "SİO Bildirimi"; alt = a.id + " · " + String(a.baslangic || "").replace("T", " ");
@@ -2995,6 +3172,22 @@ function openSafetyDetay(tip, id) {
     document.getElementById("sf-detay-alt").innerText = alt;
     document.getElementById("sf-detay-govde").innerHTML = govde + altButon;
     m.classList.remove("hidden"); m.classList.add("flex");
+}
+function setAuditAksiyon(id, yapildi) {
+    const k = (safetyAudits || []).find(function (x) { return x && x.id === id; }); if (!k) return;
+    if (yapildi) {
+        const not = ((document.getElementById("sf-aksiyon-not") || {}).value || "").trim();
+        if (!not) { alert("Lütfen yapılan işlemi yazın."); return; }
+        k.aksiyonDurum = "Yapıldı"; k.aksiyonNot = not; k.aksiyonTarih = new Date().toISOString().slice(0, 16);
+        k.aksiyonYapan = currentUser ? (currentUser.fullname || currentUser.username) : "";
+    } else {
+        if (!confirm("Bu uygunsuzluk tekrar açık yapılsın mı?")) return;
+        k.aksiyonDurum = "Açık";
+    }
+    saveState();
+    try { syncPush(true); } catch (e) {}
+    openSafetyDetay("audit", id);
+    renderSafetyPage();
 }
 function closeSafetyDetay() {
     const m = document.getElementById("modal-safety-detay"); if (!m) return;

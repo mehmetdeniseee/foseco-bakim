@@ -1052,3 +1052,29 @@ body { font-size: 15px; }
 @media (min-width: 768px) {
   :where(:root:not([data-view="mobile"])) #sf-view-audit .record-list, :where(:root:not([data-view="mobile"])) #sf-view-sio .record-list { display: grid; grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Katılım & özel aralık */
+.sf-ozel { margin: -4px 0 10px; }
+.sf-aralik-yazi { margin: -6px 4px 12px; font-size: 12.5px; color: var(--on-wall-2); }
+.sf-aciklama { margin: 10px 4px 0; font-size: 12.5px; color: var(--on-wall-2); }
+#sf-tabs button { padding-left: 4px; padding-right: 4px; }
+
+/* Yapılanlar / açık olanlar */
+.stats.two { grid-template-columns: repeat(2, 1fr); margin: 0 0 12px; }
+.durum-card { display: flex; flex-direction: column; gap: 14px; }
+.durum-row { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+.durum-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 6px; }
+.durum-top span { font-size: 12px; color: var(--text-2); }
+.durum-bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; }
+.durum-bar i { display: block; height: 100%; }
+.durum-bar i:first-child { border-radius: 7px 0 0 7px; } .durum-bar i:last-child { border-radius: 0 7px 7px 0; }
+.durum-bar i[style*="width:0%"] { display: none; }
+.durum-bar .y { background: #1f6fb2; } .durum-bar .a { background: #c4620a; } .durum-bar .bos { background: var(--bg-3); border-radius: 7px; }
+.durum-leg { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12.5px; }
+.durum-leg span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.durum-leg .lg-y .fa-i { color: #1f6fb2; } .durum-leg .lg-a .fa-i { color: #c4620a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .durum-bar .y { background: #4a9eea; } :root:not([data-theme="light"]) .durum-bar .a { background: #d9731a; }
+  :root:not([data-theme="light"]) .durum-leg .lg-y .fa-i { color: #4a9eea; } :root:not([data-theme="light"]) .durum-leg .lg-a .fa-i { color: #d9731a; } }
+:root[data-theme="dark"] .durum-bar .y { background: #4a9eea; } :root[data-theme="dark"] .durum-bar .a { background: #d9731a; }
+:root[data-theme="dark"] .durum-leg .lg-y .fa-i { color: #4a9eea; } :root[data-theme="dark"] .durum-leg .lg-a .fa-i { color: #d9731a; }
+.c-blue { color: #1f6fb2 !important; } :root[data-theme="dark"] .c-blue { color: #4a9eea !important; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .c-blue { color: #4a9eea !important; } }
