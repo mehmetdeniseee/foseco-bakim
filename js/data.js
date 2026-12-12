@@ -5,6 +5,10 @@
 // Sunucu (PHP) adresi: ortak veritabanı (sync.php) ve yönetici e-postaları (mail.php) burada çalışır.
 // Site GitHub Pages'te yayınlansa da veriler bu sunucuda tutulur. Boş bırakılırsa sitenin kendi klasörü kullanılır.
 const API_BASE = "https://denise.fra1.mystaging.site/";
+
+// WhatsApp ile gönderme: kayıt sonrası onay penceresinde "WhatsApp ile Gönder" düğmesi çıkar.
+// Numara boşsa WhatsApp kişi/grup seçme ekranı açılır. Numara girilirse (ülke koduyla, örn. "905xxxxxxxxx") doğrudan o kişiye gider.
+const WHATSAPP_NUMBER = "";
 const USERS = [
     { username: "ADEM", password: "123456", fullname: "Adem Usta", role: "Bakımcı" },
     { username: "HASAN", password: "123456", fullname: "Hasan Usta", role: "Bakımcı" },

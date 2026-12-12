@@ -86,12 +86,37 @@
   function showNextAlert() {
     const bd = $("#alertBackdrop");
     if (!bd.hidden || !alertQueue.length) return;
-    $("#alertText").textContent = alertQueue.shift();
+    const item = alertQueue.shift();
+    $("#alertText").textContent = item.text;
+    $("#alertWa").hidden = !item.share;
+    $("#alertWa").dataset.text = item.share || "";
     bd.hidden = false;
     setTimeout(() => $("#alertOk").focus(), 30);
   }
-  window.alert = (msg) => { alertQueue.push(String(msg == null ? "" : msg).replace(/\\n/g, "\n")); showNextAlert(); };
+  window.alert = (msg) => {
+    const text = String(msg == null ? "" : msg).replace(/\\n/g, "\n");
+    // Başarılı kayıttan hemen sonra gelen onaya WhatsApp düğmesi eklenir
+    const share = lastMail && Date.now() - lastMail.t < 60000 && /^✅/.test(text) ? lastMail.text : "";
+    if (share) lastMail = null;
+    alertQueue.push({ text, share });
+    showNextAlert();
+  };
   $("#alertOk").addEventListener("click", () => { $("#alertBackdrop").hidden = true; showNextAlert(); });
+  $("#alertWa").addEventListener("click", () => {
+    const text = $("#alertWa").dataset.text || "";
+    const num = (typeof WHATSAPP_NUMBER !== "undefined" && WHATSAPP_NUMBER) ? String(WHATSAPP_NUMBER).replace(/\D/g, "") : "";
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  });
+
+  // E-posta metnini WhatsApp mesajına çevir (alıcı listesi ve e-posta adresleri çıkarılır)
+  let lastMail = null;
+  function mailToWhatsApp(p) {
+    let body = String(p.body || "");
+    body = body.replace(/\n*BİLGİ VERİLEN KİŞİLER:[\s\S]*?(?=\n\s*\n(?!•)|$)/i, "\n");
+    body = body.split("\n").filter((l) => !/@/.test(l) && !/otomatik \(arka plan\)/i.test(l)).join("\n");
+    body = body.replace(/^SAYIN[^\n]*\n+/i, "").replace(/-{10,}/g, "———").replace(/\n{3,}/g, "\n\n").trim();
+    return `*${String(p.subject || "").trim()}*\n\n${body}`.slice(0, 3500);
+  }
 
   // ---------- Font Awesome sınıfları → Lucide ikonları ----------
   // Eski koddan gelen <i class="fa-solid fa-..."> öğeleri otomatik olarak Lucide SVG'ye çevrilir.
@@ -187,6 +212,7 @@
       current = "anasayfa";
       if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     },
+    onMail(payload) { lastMail = { text: mailToWhatsApp(payload || {}), t: Date.now() }; },
     onSync(text, ok) {
       const el = $("#side-sync");
       if (el) { el.textContent = text; el.className = ok === true ? "ok" : ok === false ? "warn" : ""; }

@@ -1182,6 +1182,8 @@ function getMailUrl() {
 }
 
 async function sendEmailBackground(payload) {
+    // Aynı metin, onay penceresindeki "WhatsApp ile Gönder" düğmesi için saklanır
+    try { window.PortalShell && PortalShell.onMail(payload); } catch (e) {}
     if (location.protocol === "file:" && !API_BASE) {
         console.warn("E-posta: file:// modunda sunucu maili çalışmaz");
         return { ok: false, error: "file://" };
