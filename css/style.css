@@ -1000,3 +1000,9 @@ body { font-size: 15px; }
   :where(:root:not([data-view="mobile"])) .quick button { font-size: 13px; }
   :where(:root:not([data-view="mobile"])) .side-call { font-size: 15px; }
 }
+
+/* Fabrika önerileri formu */
+.form-intro { margin: 0 4px 14px; font-size: 14px; line-height: 1.4; color: var(--on-wall-2); }
+.btn-col { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.btn-col .btn.block { margin: 0; }
+.btn.wa { background: #25d366; color: #fff; }

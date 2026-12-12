@@ -52,6 +52,11 @@
           <span class="grow"><strong>OPERATÖR</strong><small>Arıza &amp; Öneri Bildirimi</small></span>
           <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
         </button>
+        <button type="button" onclick="showAuthView('oneri')" class="card auth-choice">
+          <span class="ico-lg" style="background:#ffcc00;color:#1c1c1e"><i class="fa-solid fa-lightbulb"></i></span>
+          <span class="grow"><strong>FABRİKA İÇİN ÖNERİLER</strong><small>Fikrinizi mail veya WhatsApp ile iletin</small></span>
+          <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+        </button>
         <button type="button" onclick="showAuthView('bakim')" class="card auth-choice">
           <span class="ico-lg" style="background:#5856d6"><i class="fa-solid fa-screwdriver-wrench"></i></span>
           <span class="grow"><strong>BAKIM</strong><small>Teknik Bakım Girişi</small></span>
@@ -123,6 +128,27 @@
         <div class="btn-row">
           <button type="button" onclick="showAuthView('boxes')" class="btn tinted">Vazgeç</button>
           <button type="submit" class="btn orange grow-2">Audit Formunu Gönder</button>
+        </div>
+      </form>
+
+      <!-- FABRİKA İÇİN ÖNERİLER FORMU -->
+      <form id="auth-form-oneri" onsubmit="handleOneriMail(event)" class="form auth-form hidden">
+        <div class="form-head">
+          <button type="button" onclick="closeOneriForm()" class="back-link"><i class="fa-solid fa-chevron-left"></i> Geri Dön</button>
+          <h2><i class="fa-solid fa-lightbulb"></i> Fabrika İçin Öneriler</h2>
+        </div>
+        <p class="form-intro">Fabrikamızı daha iyi, daha güvenli ve verimli yapacak her fikir değerlidir. Önerinizi yazın, mail veya WhatsApp ile iletin.</p>
+        <div class="list">
+          <div class="field"><label for="on-ad">Ad Soyad *</label><input type="text" id="on-ad" required placeholder="Adınız Soyadınız" autocomplete="name"></div>
+        </div>
+        <div class="list mt">
+          <div class="field area"><label for="on-metin">Öneriniz *</label>
+            <textarea id="on-metin" rows="5" required placeholder="Önerinizi buraya yazınız..."></textarea></div>
+        </div>
+        <div class="btn-col">
+          <button type="submit" class="btn block"><i class="fa-solid fa-paper-plane"></i> <span>Mail ile Gönder</span></button>
+          <button type="button" onclick="handleOneriWhatsApp()" class="btn block wa"><span data-icon="message-circle"></span> <span>WhatsApp ile Gönder</span></button>
+          <button type="button" onclick="closeOneriForm()" class="btn tinted block">Vazgeç</button>
         </div>
       </form>
 
@@ -252,6 +278,11 @@
             <button type="button" onclick="switchTab('analiz')" class="row has-ico">
               <span class="ico" style="background:#007aff"><i class="fa-solid fa-chart-column"></i></span>
               <span class="grow">Raporlar &amp; Duruş Analizleri</span>
+              <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
+            </button>
+            <button type="button" onclick="openOneriForm()" class="row has-ico">
+              <span class="ico" style="background:#ffcc00;color:#1c1c1e"><i class="fa-solid fa-lightbulb"></i></span>
+              <span class="grow">Fabrika İçin Öneriler</span>
               <span class="chev"><i class="fa-solid fa-chevron-right"></i></span>
             </button>
             <button type="button" onclick="exportFullReportExcel()" class="row has-ico">

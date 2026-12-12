@@ -1723,6 +1723,15 @@ function showAuthView(view) {
     }
 
     const formSf = document.getElementById("auth-form-safety");
+    const formOn = document.getElementById("auth-form-oneri");
+    if (view === "oneri") {
+        hideEl(boxArea); hideEl(formOp); hideEl(formBak); hideEl(formSf);
+        showEl(formOn, "block");
+        const a = document.getElementById("on-ad");
+        if (a && !a.value && currentUser && currentUser.fullname) a.value = currentUser.fullname;
+        return;
+    }
+    hideEl(formOn);
     if (view === "boxes") {
         showEl(boxArea, "");
         hideEl(formOp);
@@ -2769,5 +2778,95 @@ function openVdKayit(tarih, vardiya, bakimci) {
     setVdVardiya(vardiya);
 }
 
+
+// ==========================================
+// FABRİKA İÇİN ÖNERİLER (mail veya WhatsApp)
+// ==========================================
+const ONERI_MAIL_TO = "mehmet.deniz@vesuvius.com";
+const ONERI_MAIL_CC = ["hasan.atli@vesuvius.com", "hasan.yanardag@vesuvius.com", "alperen.yuce@vesuvius.com", "beytullah.kacar@vesuvius.com"];
+let oneriFromApp = false;
+
+function openOneriForm() {
+    // Bakımcı ana menüsünden açıldığında giriş ekranının üzerinde gösterilir
+    oneriFromApp = !!currentUser;
+    const auth = document.getElementById("auth-screen");
+    if (auth) { auth.classList.remove("hidden"); auth.style.display = ""; auth.scrollTop = 0; }
+    showAuthView("oneri");
+}
+
+function closeOneriForm() {
+    showAuthView("boxes");
+    if (oneriFromApp && currentUser) {
+        const auth = document.getElementById("auth-screen");
+        if (auth) { auth.classList.add("hidden"); auth.style.display = "none"; }
+    }
+    oneriFromApp = false;
+}
+
+function _oneriBilgi() {
+    const ad = (document.getElementById("on-ad").value || "").trim();
+    const metin = (document.getElementById("on-metin").value || "").trim();
+    if (!ad || !metin) {
+        alert("Lütfen adınızı ve önerinizi yazın.");
+        return null;
+    }
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const tarih = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
+    const id = "ONR-FB-" + Date.now().toString(36).toUpperCase();
+    return { ad, metin, tarih, id };
+}
+
+function _oneriSifirla() {
+    const f = document.getElementById("auth-form-oneri");
+    if (f) f.reset();
+    closeOneriForm();
+}
+
+async function handleOneriMail(e) {
+    if (e) e.preventDefault();
+    const o = _oneriBilgi();
+    if (!o) return false;
+    const btn = document.querySelector('#auth-form-oneri button[type="submit"]');
+    const eski = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = "Gönderiliyor…"; }
+    const subject = "[FOSECO FABRİKA ÖNERİSİ] " + o.id + " - " + o.ad;
+    const body =
+`FOSECO FABRİKA İÇİN ÖNERİ
+
+ÖNERİ NO: ${o.id}
+ADI SOYADI: ${o.ad}
+TARİH & SAAT: ${o.tarih}
+--------------------------------------------------
+ÖNERİ:
+${o.metin}
+--------------------------------------------------
+Bu öneri Foseco Bakım Portalı "Fabrika İçin Öneriler" formundan gönderilmiştir.`;
+    let sonuc = { ok: false };
+    try {
+        sonuc = await sendEmailBackground({ subject, body, type: "operator", to: ONERI_MAIL_TO, cc: ONERI_MAIL_CC, attachments: [] });
+    } catch (err) { console.warn(err); }
+    if (btn) { btn.disabled = false; btn.innerHTML = eski; }
+    if (sonuc && sonuc.ok) {
+        alert("✅ Teşekkürler " + o.ad + "!\nÖneriniz (" + o.id + ") yöneticilere e-posta ile iletildi.");
+        _oneriSifirla();
+    } else {
+        alert("E-posta gönderilemedi (" + ((sonuc && sonuc.error) || "bağlantı") + ").\nÖnerinizi WhatsApp ile gönderebilirsiniz; yazdıklarınız formda duruyor.");
+    }
+    return false;
+}
+
+function handleOneriWhatsApp() {
+    const o = _oneriBilgi();
+    if (!o) return;
+    const text = "*FOSECO – Fabrika İçin Öneri*\n\n" +
+        "Öneri No: " + o.id + "\n" +
+        "Ad Soyad: " + o.ad + "\n" +
+        "Tarih: " + o.tarih + "\n\n" +
+        "*Öneri:*\n" + o.metin;
+    const num = (typeof WHATSAPP_NUMBER !== "undefined" && WHATSAPP_NUMBER) ? String(WHATSAPP_NUMBER).replace(/\D/g, "") : "";
+    window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(text), "_blank", "noopener");
+    _oneriSifirla();
+}
 
 window.onload = function() { populateOperatorHats(); initApp(); startAutoSync(); };
